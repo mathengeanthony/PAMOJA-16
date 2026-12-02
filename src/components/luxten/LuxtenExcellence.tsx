@@ -1,11 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { 
   Shield, 
-  Search, 
-  MessageSquare, 
-  Settings, 
-  Menu, 
-  Sparkles, 
   MapPin, 
   Share2, 
   Scale, 
@@ -35,7 +30,10 @@ import {
   BookOpen,
   Handshake,
   ExternalLink,
-  Send
+  Send,
+  Briefcase,
+  Megaphone,
+  HeartHandshake
 } from 'lucide-react';
 import { PeaceLibrarySection } from './PeaceLibrarySection';
 
@@ -74,17 +72,11 @@ export const LuxtenExcellence: React.FC<LuxtenExcellenceProps> = ({
   const [activeCardIndex, setActiveCardIndex] = useState(0);
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
   const [audioProgress, setAudioProgress] = useState(38);
-  const [showCalculatorModal, setShowCalculatorModal] = useState(false);
   const [showAboutModal, setShowAboutModal] = useState(false);
   const [aboutModalTab, setAboutModalTab] = useState<'charter' | 'partners' | 'roadmap'>('charter');
+  const [actionDetailModal, setActionDetailModal] = useState<'career' | 'media' | 'fund' | null>(null);
   const [selectedPillar, setSelectedPillar] = useState<number>(0);
   const [isNodeVerified, setIsNodeVerified] = useState<boolean>(true);
-
-  // Calculator State
-  const [calcCounty, setCalcCounty] = useState('Nairobi');
-  const [calcPillar, setCalcPillar] = useState('Youth Peace Dialogue');
-  const [calcParticipants, setCalcParticipants] = useState(250);
-  const [calcDuration, setCalcDuration] = useState(6);
 
   const isPlatformMode = currentMode === 'platform';
   const isActionHubMode = currentMode === 'action-hub';
@@ -99,59 +91,59 @@ export const LuxtenExcellence: React.FC<LuxtenExcellenceProps> = ({
     setSelectedPillar(0);
   };
 
-  // Content for Action Hub Mode
+  // Content for Action Hub Mode — 4 Locked-In Engagement Modes
   const actionHubCards: InitiativeCard[] = [
     {
       id: 'action-1',
       pillarNum: '01',
-      badge: 'GROUND DIALOGUE',
-      titleTop: 'PEACE',
-      titleBottom: 'RECONCILIATION',
-      desc: 'Grassroots mediation. From community elders council to youth-led peace accords across 47 counties.',
-      county: 'Nairobi & Nakuru',
+      badge: 'DVAP PORTAL · MODE 01',
+      titleTop: 'SUBMIT',
+      titleBottom: 'PROJECT',
+      desc: 'Upload your youth-led peace, civic accountability, or SDG 16 initiative directly onto the live Pamoja 16 map and impact dashboard.',
+      county: '50+ Youth Orgs Onboarding',
       image: 'https://images.unsplash.com/photo-1531206715517-5c0ba140b2b8?q=80&w=1200&auto=format&fit=crop',
-      impactScore: '94% Accord Compliance',
-      verifiedTarget: 'SDG Target 16.1 (Reduce Violence)',
-      icon: MessageSquare
+      impactScore: '200+ Initiatives Goal',
+      verifiedTarget: 'DVAP Submission Portal',
+      icon: Send
     },
     {
       id: 'action-2',
       pillarNum: '02',
-      badge: 'CIVIC TECH GRANTS',
-      titleTop: 'INNOVATION',
-      titleBottom: 'CAPITAL',
-      desc: 'Transparent micro-grants via M-Pesa. Funding youth developers constructing civic verification tools.',
-      county: 'Mombasa & Kilifi',
-      image: 'https://images.unsplash.com/photo-1559526324-4b87b5e36e44?q=80&w=1200&auto=format&fit=crop',
-      impactScore: 'KES 18.2M Disbursed',
-      verifiedTarget: 'SDG Target 16.7 (Inclusive Decision-Making)',
-      icon: Share2
+      badge: 'OPPORTUNITIES · MODE 02',
+      titleTop: 'CAREER &',
+      titleBottom: 'ROLES',
+      desc: 'Explore volunteer internships, university partnerships, county advocacy team leads, and UN SDG 16 youth fellowships.',
+      county: 'Board + 5 Staff & Fellows',
+      image: 'https://images.unsplash.com/photo-1577962917302-cd874c4e31d2?q=80&w=1200&auto=format&fit=crop',
+      impactScore: '3+ County Teams Active',
+      verifiedTarget: 'Internships · Fellowships · NGOs',
+      icon: Briefcase
     },
     {
       id: 'action-3',
       pillarNum: '03',
-      badge: 'JUSTICE MONITORING',
-      titleTop: 'INSTITUTIONAL',
-      titleBottom: 'JUSTICE',
-      desc: 'Public revenue and judicial access audits. Empowering paralegal youth to monitor devolved funds.',
-      county: 'Kisumu & Siaya',
-      image: 'https://images.unsplash.com/photo-1589829545856-d10d557cf95f?q=80&w=1200&auto=format&fit=crop',
-      impactScore: '142 Audits Logged',
-      verifiedTarget: 'SDG Target 16.3 (Rule of Law)',
-      icon: Scale
+      badge: 'VISIBILITY · MODE 03',
+      titleTop: 'VOICE &',
+      titleBottom: 'MEDIA',
+      desc: 'Amplify grassroots testimonies, photo essays, reels, and digital campaigns powering the national SDG 16 Story Wall.',
+      county: 'Story Wall & Campaigns',
+      image: 'https://images.unsplash.com/photo-1529156069898-49953e39b3ac?q=80&w=1200&auto=format&fit=crop',
+      impactScore: '5,000+ Online Reach',
+      verifiedTarget: '25+ Stories · Visibility Drive',
+      icon: Megaphone
     },
     {
       id: 'action-4',
       pillarNum: '04',
-      badge: 'GLOBAL ADVOCACY',
-      titleTop: 'TRANS-AFRICA',
-      titleBottom: 'COALITION',
-      desc: 'Youth delegations connecting county peace metrics directly to UN, AU, and regional civic assemblies.',
-      county: 'All 47 Counties',
-      image: 'https://images.unsplash.com/photo-1577962917302-cd874c4e31d2?q=80&w=1200&auto=format&fit=crop',
-      impactScore: '5-Tier UN Reporting',
-      verifiedTarget: 'SDG Target 16.A (Capacity Building)',
-      icon: Globe2
+      badge: 'SUSTAINABILITY · MODE 04',
+      titleTop: 'FUND &',
+      titleBottom: 'SPONSOR',
+      desc: 'Back youth peacebuilders through partnership grants, corporate sponsorship, annual org memberships, and M-Pesa micro-support.',
+      county: 'Grants & Donor Matchmaking',
+      image: 'https://images.unsplash.com/photo-1559526324-4b87b5e36e44?q=80&w=1200&auto=format&fit=crop',
+      impactScore: '5+ MOUs & UN Donors',
+      verifiedTarget: 'FAO · UNHCR · UNICEF · IOM',
+      icon: HeartHandshake
     }
   ];
 
@@ -240,10 +232,10 @@ export const LuxtenExcellence: React.FC<LuxtenExcellenceProps> = ({
   ];
 
   const actionHubPillars = [
-    { mode: 'MODE 01', title: 'KENYA A-B', subtitle: '47 COUNTIES LOCAL', icon: Compass, cardIdx: 0 },
-    { mode: 'MODE 02', title: 'EAC CROSS BORDER', subtitle: 'REGIONAL DIALOGUE', icon: MapPin, cardIdx: 1 },
-    { mode: 'MODE 03', title: 'SADC TRANS-AFRICA', subtitle: 'CONTINENTAL JUSTICE', icon: Globe2, cardIdx: 2 },
-    { mode: 'MODE 04', title: 'GLOBAL TRANSIT', subtitle: 'UN & MULTILATERAL', icon: Scale, cardIdx: 3 }
+    { mode: 'MODE 01', title: 'SUBMIT PROJECT', subtitle: 'DVAP PORTAL', icon: Send, cardIdx: 0 },
+    { mode: 'MODE 02', title: 'CAREER & ROLES', subtitle: 'FELLOWS · JOBS', icon: Briefcase, cardIdx: 1 },
+    { mode: 'MODE 03', title: 'VOICE & MEDIA', subtitle: 'STORIES · SOCIAL', icon: Megaphone, cardIdx: 2 },
+    { mode: 'MODE 04', title: 'FUND & SPONSOR', subtitle: 'GRANTS · BACKING', icon: HeartHandshake, cardIdx: 3 }
   ];
 
   const platformPillars = [
@@ -726,11 +718,14 @@ export const LuxtenExcellence: React.FC<LuxtenExcellenceProps> = ({
 
               <button
                 type="button"
-                onClick={() => setShowCalculatorModal(true)}
+                onClick={() => {
+                  setAboutModalTab('roadmap');
+                  setShowAboutModal(true);
+                }}
                 className="p-1 hover:text-[#E5B80B] transition-colors cursor-pointer"
-                title="Civic Impact Estimator"
+                title="2025–2026 Implementation Matrix"
               >
-                <Sparkles className="w-4 h-4" />
+                <Layers className="w-4 h-4" />
               </button>
 
               <button
@@ -755,68 +750,7 @@ export const LuxtenExcellence: React.FC<LuxtenExcellenceProps> = ({
           /* ========================================================================= */
           /* ACTION HUB MODE: GRASSROOTS INITIATIVES & CAROUSEL LAYOUT                 */
           /* ========================================================================= */
-          <div className="flex-1 min-h-0 flex flex-col justify-between w-full h-full">
-            {/* Brand & Action Header */}
-            <div className="flex items-center justify-between w-full py-0.5 shrink-0">
-              <div className="flex items-center gap-2">
-                <span className={`text-xs sm:text-sm font-black tracking-wider uppercase font-mono ${
-                  isLightMode ? 'text-[#005587]' : 'text-white'
-                }`}>
-                  PAMOJA 16 ACTION HUB
-                </span>
-                <span className={`text-[9px] font-bold px-2 py-0.2 rounded-full uppercase ${
-                  isLightMode 
-                    ? 'bg-[#005587] text-white' 
-                    : 'bg-[#E5B80B] text-black font-black'
-                }`}>
-                  SDG 16
-                </span>
-              </div>
-
-              <div className={`flex items-center gap-2 sm:gap-3 ${
-                isLightMode ? 'text-[#005587]' : 'text-gray-300'
-              }`}>
-                <button 
-                  onClick={() => setShowCalculatorModal(true)}
-                  className="hover:text-[#E5B80B] transition-colors p-0.5 cursor-pointer"
-                  title="Search Initiatives"
-                >
-                  <Search className="w-3.5 h-3.5" />
-                </button>
-                <button 
-                  onClick={() => setIsPlayingAudio(!isPlayingAudio)}
-                  className="hover:text-[#E5B80B] transition-colors p-0.5 cursor-pointer"
-                  title="Grassroots Audio Brief"
-                >
-                  <MessageSquare className="w-3.5 h-3.5" />
-                </button>
-                <button 
-                  onClick={() => setShowAboutModal(true)}
-                  className="hover:text-[#E5B80B] transition-colors p-0.5 cursor-pointer"
-                  title="About & Coalition"
-                >
-                  <Settings className="w-3.5 h-3.5" />
-                </button>
-                <button 
-                  onClick={() => {
-                    if (onOpenDrawer) {
-                      onOpenDrawer();
-                    } else {
-                      setShowAboutModal(true);
-                    }
-                  }}
-                  className={`flex items-center gap-1 text-[9px] sm:text-[10px] font-bold uppercase tracking-wider transition-colors px-2 py-0.5 rounded-full border cursor-pointer ${
-                    isLightMode 
-                      ? 'bg-white text-[#003355] border-[#005587]/20 hover:bg-[#005587] hover:text-white' 
-                      : 'bg-white/5 text-gray-200 border-white/10 hover:text-white hover:border-white/30'
-                  }`}
-                >
-                  <Menu className="w-3 h-3 text-[#E5B80B]" />
-                  <span>MENU</span>
-                </button>
-              </div>
-            </div>
-
+          <div className="flex-1 min-h-0 flex flex-col justify-between w-full h-full pt-1">
             {/* Hero Title Row with Rotating Circular Badge */}
             <div className="flex items-center justify-between gap-2 shrink-0">
               <div className="min-w-0">
@@ -868,6 +802,7 @@ export const LuxtenExcellence: React.FC<LuxtenExcellenceProps> = ({
             {/* Action CTA Buttons */}
             <div className="flex items-center gap-2 shrink-0">
               <button
+                type="button"
                 onClick={() => setShowAboutModal(true)}
                 className={`px-3.5 sm:px-4 py-1 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-wider flex items-center gap-1.5 transition-transform active:scale-95 shadow-sm cursor-pointer shrink-0 ${
                   isLightMode
@@ -880,23 +815,9 @@ export const LuxtenExcellence: React.FC<LuxtenExcellenceProps> = ({
                   isLightMode ? 'bg-[#E5B80B]' : 'bg-black'
                 }`} />
               </button>
-
-              <button
-                onClick={() => setShowCalculatorModal(true)}
-                className={`px-3 sm:px-4 py-1 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-wider flex items-center gap-1.5 transition-all active:scale-95 shadow-sm cursor-pointer group shrink-0 border ${
-                  isLightMode
-                    ? 'bg-white text-[#003355] border-[#005587]/25 hover:border-[#E5B80B] hover:bg-amber-50/50'
-                    : 'bg-[#121212] hover:bg-black text-white border-white/20 hover:border-[#E5B80B]'
-                }`}
-              >
-                <span className="group-hover:text-[#E5B80B] transition-colors truncate">
-                  CIVIC CALCULATOR A.I
-                </span>
-                <Sparkles className="w-3 h-3 text-[#E5B80B] shrink-0" />
-              </button>
             </div>
 
-            {/* 2x2 Grid of Mode / Pillar Cards */}
+            {/* 2x2 Grid of Action Hub Mode Pills */}
             <div className="grid grid-cols-2 gap-1.5 shrink-0">
               {actionHubPillars.map((pillar, idx) => {
                 const Icon = pillar.icon;
@@ -904,35 +825,40 @@ export const LuxtenExcellence: React.FC<LuxtenExcellenceProps> = ({
                 return (
                   <button
                     key={pillar.mode}
+                    type="button"
                     onClick={() => {
                       setSelectedPillar(idx);
                       setActiveCardIndex(pillar.cardIdx);
                     }}
-                    className={`flex items-center gap-1.5 p-1.5 rounded-lg border text-left transition-all duration-150 cursor-pointer ${
-                      isLightMode
-                        ? isSelected 
-                          ? 'bg-white border-[#005587] shadow-[0_2px_8px_rgba(0,85,135,0.18)] ring-1 ring-[#005587]'
-                          : 'bg-white/80 border-[#005587]/15 hover:border-[#005587]/35 hover:bg-white'
-                        : isSelected 
-                          ? 'bg-[#111827] border-[#E5B80B] shadow-[0_0_12px_rgba(229,184,11,0.25)]'
-                          : 'bg-[#121214] border-white/10 hover:border-white/25 hover:bg-[#1a1a1c]'
+                    className={`flex items-center gap-1.5 p-1.5 sm:px-2.5 sm:py-2 rounded-2xl border text-left transition-all duration-150 cursor-pointer ${
+                      isSelected
+                        ? 'bg-[#E5B80B] border-[#E5B80B] text-black shadow-md'
+                        : isLightMode
+                        ? 'bg-white border-[#003355]/15 text-[#00223f] hover:border-[#005587]'
+                        : 'bg-[#0b1120] border-white/15 text-white hover:border-white/35'
                     }`}
                   >
-                    <div className={`w-5 h-5 rounded border flex items-center justify-center shrink-0 ${
-                      isLightMode
-                        ? isSelected ? 'bg-[#005587] text-white border-[#005587]' : 'bg-[#005587]/10 text-[#005587] border-[#005587]/20'
-                        : isSelected ? 'bg-[#E5B80B] text-black border-[#E5B80B]' : 'bg-white/5 border-white/10 text-gray-300'
+                    <div className={`w-6 h-6 rounded-xl flex items-center justify-center shrink-0 ${
+                      isSelected
+                        ? 'bg-[#0b1120] text-[#E5B80B]'
+                        : isLightMode
+                        ? 'bg-[#00C4CC]/20 text-[#003355]'
+                        : 'bg-white/10 text-[#00C4CC]'
                     }`}>
-                      <Icon className="w-3 h-3" />
+                      <Icon className="w-3.5 h-3.5" />
                     </div>
                     <div className="min-w-0">
-                      <span className={`text-[7px] sm:text-[8px] font-mono font-bold uppercase tracking-wider block leading-none ${
-                        isLightMode ? 'text-[#005587]' : 'text-[#E5B80B]'
+                      <span className={`text-[7px] sm:text-[7.5px] font-mono font-bold uppercase tracking-wider block leading-none ${
+                        isSelected
+                          ? 'text-black/75'
+                          : isLightMode ? 'text-[#005587]' : 'text-[#E5B80B]'
                       }`}>
-                        {pillar.mode}
+                        {pillar.mode} · {pillar.subtitle}
                       </span>
-                      <span className={`text-[8px] sm:text-[9px] font-black uppercase tracking-tight block truncate mt-0.5 ${
-                        isLightMode ? 'text-[#00223f]' : 'text-white'
+                      <span className={`text-[8.5px] sm:text-[9.5px] font-black uppercase tracking-tight block truncate mt-0.5 ${
+                        isSelected
+                          ? 'text-black'
+                          : isLightMode ? 'text-[#00223f]' : 'text-white'
                       }`}>
                         {pillar.title}
                       </span>
@@ -951,7 +877,7 @@ export const LuxtenExcellence: React.FC<LuxtenExcellenceProps> = ({
                 <h3 className={`text-[9px] sm:text-[10px] font-black uppercase tracking-wider ${
                   isLightMode ? 'text-[#003355]' : 'text-white'
                 }`}>
-                  OUR EXPERTISE
+                  ACTION CHANNELS · {currentCard.impactScore}
                 </h3>
               </div>
 
@@ -959,6 +885,7 @@ export const LuxtenExcellence: React.FC<LuxtenExcellenceProps> = ({
                 {actionHubCards.map((_, i) => (
                   <button
                     key={i}
+                    type="button"
                     onClick={() => {
                       setActiveCardIndex(i);
                       setSelectedPillar(i);
@@ -968,7 +895,7 @@ export const LuxtenExcellence: React.FC<LuxtenExcellenceProps> = ({
                         ? isLightMode ? 'w-4 h-1 bg-[#005587]' : 'w-4 h-1 bg-[#E5B80B]'
                         : isLightMode ? 'w-1 h-1 bg-gray-300 hover:bg-gray-400' : 'w-1 h-1 bg-gray-600 hover:bg-gray-400'
                     }`}
-                    title={`Item ${i + 1}`}
+                    title={`Mode ${i + 1}`}
                   />
                 ))}
               </div>
@@ -978,7 +905,7 @@ export const LuxtenExcellence: React.FC<LuxtenExcellenceProps> = ({
             <div className={`relative w-full rounded-2xl overflow-hidden border shadow-xl flex-1 min-h-[92px] max-h-[210px] flex flex-col justify-between p-2 sm:p-3 transition-colors ${
               isLightMode 
                 ? 'bg-[#003355] border-[#005587]/30 text-white' 
-                : 'bg-[#0a0a0c] border-white/15 text-white'
+                : 'bg-[#0b1120] border-white/15 text-white'
             }`}>
               {/* Background image */}
               <div 
@@ -993,7 +920,7 @@ export const LuxtenExcellence: React.FC<LuxtenExcellenceProps> = ({
 
               {/* Card Top: Category Pill & Number Badge */}
               <div className="relative z-10 flex items-center justify-between w-full">
-                <div className="bg-black/60 backdrop-blur-sm border border-white/20 px-2 py-0.5 rounded-full text-[8px] sm:text-[9px] font-bold uppercase tracking-wider text-white">
+                <div className="bg-[#00C4CC] px-2.5 py-0.5 rounded-full text-[8px] sm:text-[9px] font-black uppercase tracking-wider text-black">
                   {currentCard.badge}
                 </div>
 
@@ -1015,11 +942,31 @@ export const LuxtenExcellence: React.FC<LuxtenExcellenceProps> = ({
                   </h4>
 
                   <button
-                    onClick={() => setShowCalculatorModal(true)}
-                    className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-white/20 backdrop-blur-md hover:bg-[#E5B80B] hover:text-black text-white border border-white/30 flex items-center justify-center transition-all shadow cursor-pointer shrink-0"
-                    title="View Metrics & Impact"
+                    type="button"
+                    onClick={() => {
+                      if (activeCardIndex === 0) {
+                        if (onOpenSubmitModal) onOpenSubmitModal();
+                      } else if (activeCardIndex === 1) {
+                        setActionDetailModal('career');
+                      } else if (activeCardIndex === 2) {
+                        setActionDetailModal('media');
+                      } else {
+                        setActionDetailModal('fund');
+                      }
+                    }}
+                    className="px-3 py-1 rounded-full bg-white hover:bg-[#E5B80B] text-black font-black uppercase text-[8.5px] sm:text-[9.5px] flex items-center gap-1 transition-all shadow cursor-pointer shrink-0"
+                    title="Open Action Channel"
                   >
-                    <ArrowUpRight className="w-3.5 h-3.5" />
+                    <span>
+                      {activeCardIndex === 0
+                        ? 'Launch Form'
+                        : activeCardIndex === 1
+                        ? 'View Roles'
+                        : activeCardIndex === 2
+                        ? 'Amplify'
+                        : 'Support'}
+                    </span>
+                    <ArrowUpRight className="w-3 h-3" />
                   </button>
                 </div>
 
@@ -1110,27 +1057,23 @@ export const LuxtenExcellence: React.FC<LuxtenExcellenceProps> = ({
                   : 'bg-black/40 border-white/5 text-gray-300'
               }`}>
                 <div className="animate-marquee inline-block">
-                  <span className="text-[#005587] dark:text-[#00C4CC] font-bold">● 47 COUNTIES MAPPED</span>
+                  <span className="text-[#005587] dark:text-[#00C4CC] font-bold">● 01 SUBMIT PROJECT</span>
                   <span className="mx-2 opacity-40">|</span>
-                  <span className="font-semibold">SDG 16.1 &amp; 16.6 REPORTING</span>
+                  <span className="font-semibold">02 CAREER &amp; ROLES (INTERNSHIPS · COUNTY TEAMS)</span>
                   <span className="mx-2 opacity-40">|</span>
-                  <span className="text-[#E5B80B] font-bold">● M-PESA DARAJA CIVIC BOUNTIES</span>
+                  <span className="text-[#E5B80B] font-bold">● 03 VOICE &amp; MEDIA (STORY WALL)</span>
                   <span className="mx-2 opacity-40">|</span>
-                  <span className="font-semibold">VERIFIED YOUTH ACCORDS</span>
-                  <span className="mx-2 opacity-40">|</span>
-                  <span className="text-[#005587] dark:text-[#E5B80B] font-bold">● UN ACCREDITED MONITORING</span>
+                  <span className="font-semibold">04 FUND &amp; SPONSOR (GRANTS &amp; MEMBERSHIPS)</span>
                   <span className="mx-2 opacity-40">|</span>
                 </div>
                 <div className="animate-marquee inline-block" aria-hidden="true">
-                  <span className="text-[#005587] dark:text-[#00C4CC] font-bold">● 47 COUNTIES MAPPED</span>
+                  <span className="text-[#005587] dark:text-[#00C4CC] font-bold">● 01 SUBMIT PROJECT</span>
                   <span className="mx-2 opacity-40">|</span>
-                  <span className="font-semibold">SDG 16.1 &amp; 16.6 REPORTING</span>
+                  <span className="font-semibold">02 CAREER &amp; ROLES (INTERNSHIPS · COUNTY TEAMS)</span>
                   <span className="mx-2 opacity-40">|</span>
-                  <span className="text-[#E5B80B] font-bold">● M-PESA DARAJA CIVIC BOUNTIES</span>
+                  <span className="text-[#E5B80B] font-bold">● 03 VOICE &amp; MEDIA (STORY WALL)</span>
                   <span className="mx-2 opacity-40">|</span>
-                  <span className="font-semibold">VERIFIED YOUTH ACCORDS</span>
-                  <span className="mx-2 opacity-40">|</span>
-                  <span className="text-[#005587] dark:text-[#E5B80B] font-bold">● UN ACCREDITED MONITORING</span>
+                  <span className="font-semibold">04 FUND &amp; SPONSOR (GRANTS &amp; MEMBERSHIPS)</span>
                   <span className="mx-2 opacity-40">|</span>
                 </div>
               </div>
@@ -1147,204 +1090,6 @@ export const LuxtenExcellence: React.FC<LuxtenExcellenceProps> = ({
         )}
 
       </div>
-
-      {/* ========================================================================= */}
-      {/* INTERACTIVE CALCULATOR MODAL                                              */}
-      {/* ========================================================================= */}
-      {showCalculatorModal && (
-        <div 
-          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-3 animate-fade-in-up"
-          onClick={() => setShowCalculatorModal(false)}
-        >
-          <div 
-            className={`relative w-full max-w-lg border rounded-2xl p-5 shadow-2xl flex flex-col gap-3 max-h-[90vh] overflow-y-auto ${
-              isLightMode 
-                ? 'bg-white border-[#005587]/20 text-[#003355]' 
-                : 'bg-[#111113] border-white/20 text-white'
-            }`}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className={`flex items-start justify-between border-b pb-2 ${
-              isLightMode ? 'border-gray-200' : 'border-white/10'
-            }`}>
-              <div>
-                <span className={`text-[9px] font-mono font-bold uppercase ${
-                  isLightMode ? 'text-[#005587]' : 'text-[#E5B80B]'
-                }`}>
-                  A.I PREDICTIVE IMPACT MODEL
-                </span>
-                <h3 className={`text-xl font-black uppercase tracking-tight mt-0.5 ${
-                  isLightMode ? 'text-[#00223f]' : 'text-white'
-                }`}>
-                  CIVIC IMPACT ESTIMATOR
-                </h3>
-              </div>
-              <button
-                onClick={() => setShowCalculatorModal(false)}
-                className={`w-7 h-7 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
-                  isLightMode ? 'bg-gray-100 hover:bg-gray-200 text-gray-700' : 'bg-white/10 hover:bg-white/20 text-white'
-                }`}
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className={`text-[10px] font-mono uppercase block mb-1 ${
-                  isLightMode ? 'text-gray-600 font-bold' : 'text-gray-400'
-                }`}>
-                  County Target
-                </label>
-                <select 
-                  value={calcCounty}
-                  onChange={(e) => setCalcCounty(e.target.value)}
-                  className={`w-full rounded-lg px-2.5 py-1.5 text-xs outline-none border ${
-                    isLightMode 
-                      ? 'bg-gray-50 border-gray-300 text-gray-900 focus:border-[#005587]' 
-                      : 'bg-black/60 border-white/20 text-white focus:border-[#E5B80B]'
-                  }`}
-                >
-                  <option value="Nairobi">Nairobi County (Urban)</option>
-                  <option value="Nakuru">Nakuru County (Rift)</option>
-                  <option value="Mombasa">Mombasa County (Coast)</option>
-                  <option value="Kisumu">Kisumu County (Lake Basin)</option>
-                  <option value="Garissa">Garissa County (North-East)</option>
-                  <option value="Turkana">Turkana County (Arid Frontier)</option>
-                </select>
-              </div>
-
-              <div>
-                <label className={`text-[10px] font-mono uppercase block mb-1 ${
-                  isLightMode ? 'text-gray-600 font-bold' : 'text-gray-400'
-                }`}>
-                  Pillar Architecture
-                </label>
-                <select 
-                  value={calcPillar}
-                  onChange={(e) => setCalcPillar(e.target.value)}
-                  className={`w-full rounded-lg px-2.5 py-1.5 text-xs outline-none border ${
-                    isLightMode 
-                      ? 'bg-gray-50 border-gray-300 text-gray-900 focus:border-[#005587]' 
-                      : 'bg-black/60 border-white/20 text-white focus:border-[#E5B80B]'
-                  }`}
-                >
-                  <option value="Youth Peace Dialogue">Mode 01: Youth Peace Dialogue</option>
-                  <option value="Civic Grants">Mode 02: Civic Tech Micro-Grants</option>
-                  <option value="Justice Audits">Mode 03: Devolved Funds Audit</option>
-                  <option value="Global Advocacy">Mode 04: UN/AU Youth Delegation</option>
-                </select>
-              </div>
-            </div>
-
-            <div className={`space-y-3 p-3 rounded-xl border ${
-              isLightMode ? 'bg-gray-50 border-gray-200' : 'bg-white/5 border-white/10'
-            }`}>
-              <div>
-                <div className="flex justify-between text-xs mb-1">
-                  <span className={isLightMode ? 'text-gray-700 font-medium' : 'text-gray-300'}>Active Youth Monitors:</span>
-                  <span className={`font-mono font-bold ${
-                    isLightMode ? 'text-[#005587]' : 'text-[#E5B80B]'
-                  }`}>{calcParticipants} Champions</span>
-                </div>
-                <input 
-                  type="range" 
-                  min="25" 
-                  max="2000" 
-                  step="25"
-                  value={calcParticipants}
-                  onChange={(e) => setCalcParticipants(Number(e.target.value))}
-                  className="w-full accent-[#005587] dark:accent-[#E5B80B] cursor-pointer"
-                />
-              </div>
-
-              <div>
-                <div className="flex justify-between text-xs mb-1">
-                  <span className={isLightMode ? 'text-gray-700 font-medium' : 'text-gray-300'}>Initiative Horizon:</span>
-                  <span className={`font-mono font-bold ${
-                    isLightMode ? 'text-[#005587]' : 'text-[#00C4CC]'
-                  }`}>{calcDuration} Months</span>
-                </div>
-                <input 
-                  type="range" 
-                  min="1" 
-                  max="24" 
-                  step="1"
-                  value={calcDuration}
-                  onChange={(e) => setCalcDuration(Number(e.target.value))}
-                  className="w-full accent-[#005587] dark:accent-[#00C4CC] cursor-pointer"
-                />
-              </div>
-            </div>
-
-            <div className={`p-3 rounded-xl border flex flex-col gap-2 ${
-              isLightMode 
-                ? 'bg-[#005587]/5 border-[#005587]/25' 
-                : 'bg-[#18181b] border-[#E5B80B]/30'
-            }`}>
-              <span className={`text-[9px] font-mono uppercase font-bold ${
-                isLightMode ? 'text-[#005587]' : 'text-[#E5B80B]'
-              }`}>
-                Projected Civic Impact Matrix
-              </span>
-              <div className="grid grid-cols-3 gap-2 text-center">
-                <div className={`p-2 rounded-lg border ${
-                  isLightMode ? 'bg-white border-gray-200' : 'bg-black/50 border-white/5'
-                }`}>
-                  <span className="text-[8px] font-mono text-gray-500 block font-semibold">CITIZENS ENGAGED</span>
-                  <span className={`text-xs sm:text-sm font-black ${
-                    isLightMode ? 'text-[#00223f]' : 'text-white'
-                  }`}>
-                    {(calcParticipants * 24).toLocaleString()}+
-                  </span>
-                </div>
-                <div className={`p-2 rounded-lg border ${
-                  isLightMode ? 'bg-white border-gray-200' : 'bg-black/50 border-white/5'
-                }`}>
-                  <span className="text-[8px] font-mono text-gray-500 block font-semibold">RESOLVED ACCORDS</span>
-                  <span className="text-xs sm:text-sm font-black text-[#005587] dark:text-[#00C4CC]">
-                    {Math.round(calcParticipants * 0.42 * calcDuration)}
-                  </span>
-                </div>
-                <div className={`p-2 rounded-lg border ${
-                  isLightMode ? 'bg-white border-gray-200' : 'bg-black/50 border-white/5'
-                }`}>
-                  <span className="text-[8px] font-mono text-gray-500 block font-semibold">EST. BUDGET NEED</span>
-                  <span className="text-xs sm:text-sm font-black text-[#8a7020] dark:text-[#E5B80B]">
-                    KES {(calcParticipants * calcDuration * 1200).toLocaleString()}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <div className={`flex items-center justify-end gap-2 pt-2 border-t ${
-              isLightMode ? 'border-gray-200' : 'border-white/10'
-            }`}>
-              <button
-                onClick={() => setShowCalculatorModal(false)}
-                className={`px-4 py-1.5 rounded-full text-xs font-bold cursor-pointer ${
-                  isLightMode ? 'text-gray-600 hover:text-black' : 'text-gray-400 hover:text-white'
-                }`}
-              >
-                Close
-              </button>
-              <button
-                onClick={() => {
-                  setShowCalculatorModal(false);
-                  if (onOpenSubmitModal) onOpenSubmitModal();
-                }}
-                className={`font-black uppercase text-xs px-5 py-1.5 rounded-full transition-colors cursor-pointer ${
-                  isLightMode 
-                    ? 'bg-[#005587] hover:bg-[#003f66] text-white shadow-sm' 
-                    : 'bg-[#E5B80B] hover:bg-yellow-400 text-black shadow-sm'
-                }`}
-              >
-                Launch In {calcCounty}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* ========================================================================= */}
       {/* INTERACTIVE PROPOSAL, COALITION PARTNERS & ROADMAP MODAL                  */}
@@ -1577,6 +1322,170 @@ export const LuxtenExcellence: React.FC<LuxtenExcellenceProps> = ({
                   isLightMode 
                     ? 'bg-[#003355] text-white hover:bg-[#00223f]' 
                     : 'bg-white text-black hover:bg-[#E5B80B]'
+                }`}
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* ACTION HUB CHANNEL MODAL (CAREER & ROLES / VOICE & MEDIA / FUND & SPONSOR)*/}
+      {/* ========================================================================= */}
+      {actionDetailModal && (
+        <div
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-3 animate-fade-in-up"
+          onClick={() => setActionDetailModal(null)}
+        >
+          <div
+            className={`relative w-full max-w-lg border rounded-2xl p-5 shadow-2xl flex flex-col gap-3 max-h-[88dvh] overflow-y-auto ${
+              isLightMode
+                ? 'bg-white border-[#005587]/20 text-[#003355]'
+                : 'bg-[#0b1120] border-white/20 text-white'
+            }`}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className={`flex items-start justify-between border-b pb-2.5 ${
+              isLightMode ? 'border-gray-200' : 'border-white/10'
+            }`}>
+              <div>
+                <span className="text-[9px] font-mono font-black uppercase px-2 py-0.5 rounded-full bg-[#E5B80B] text-black">
+                  {actionDetailModal === 'career'
+                    ? 'MODE 02 · CAREER & ROLES'
+                    : actionDetailModal === 'media'
+                    ? 'MODE 03 · VOICE & MEDIA'
+                    : 'MODE 04 · FUND & SPONSOR'}
+                </span>
+                <h3 className={`text-lg sm:text-xl font-black uppercase tracking-tight mt-1.5 ${
+                  isLightMode ? 'text-[#00223f]' : 'text-white'
+                }`}>
+                  {actionDetailModal === 'career'
+                    ? 'YOUTH ROLES, FELLOWSHIPS & INTERNSHIPS'
+                    : actionDetailModal === 'media'
+                    ? 'CIVIC VOICE, STORY WALL & SOCIAL CAMPAIGNS'
+                    : 'FUNDING, GRANTS & PARTNER SPONSORSHIP'}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActionDetailModal(null)}
+                className={`w-7 h-7 rounded-full flex items-center justify-center transition-colors cursor-pointer shrink-0 ${
+                  isLightMode ? 'bg-gray-100 hover:bg-gray-200 text-gray-700' : 'bg-white/10 hover:bg-white/20 text-white'
+                }`}
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            {actionDetailModal === 'career' && (
+              <div className="space-y-2 text-xs">
+                {[
+                  { title: 'Volunteer Civic Tech & MEL Internships', org: 'University Partnerships • Nairobi & Remote', tag: 'OPEN' },
+                  { title: 'County Youth Advocacy Team Lead (3+ Counties)', org: 'Peace Forums & SDG 16 Monitoring', tag: 'LEADERSHIP' },
+                  { title: 'Core NGO Staff & Advisory Council Track', org: 'Governance, Legal & Coalition Liaison', tag: 'CORE 5' },
+                  { title: 'KMUN & UN Partner Youth Fellowships', org: 'FAO · UNHCR · UNICEF · IOM Linkages', tag: 'GLOBAL' }
+                ].map((role) => (
+                  <div
+                    key={role.title}
+                    className={`p-2.5 rounded-xl border flex items-center justify-between gap-2 ${
+                      isLightMode ? 'bg-slate-50 border-slate-200' : 'bg-white/5 border-white/10'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <span className="font-black block truncate">{role.title}</span>
+                      <span className={`text-[10px] font-mono block truncate ${isLightMode ? 'text-slate-600' : 'text-gray-400'}`}>
+                        {role.org}
+                      </span>
+                    </div>
+                    <span className="px-2 py-0.5 rounded-full bg-[#00C4CC] text-black text-[9px] font-mono font-black shrink-0">
+                      {role.tag}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {actionDetailModal === 'media' && (
+              <div className="space-y-2.5 text-xs">
+                <p className={isLightMode ? 'text-gray-700' : 'text-gray-300'}>
+                  Join Pamoja 16’s national visibility campaign spotlighting youth-led SDG 16 peace stories across Kenya and East Africa.
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div className={`p-2.5 rounded-xl border ${isLightMode ? 'bg-slate-50 border-slate-200' : 'bg-white/5 border-white/10'}`}>
+                    <span className="font-black block">25+ Field Story Wall Essays</span>
+                    <span className={`text-[10px] ${isLightMode ? 'text-slate-600' : 'text-gray-400'}`}>
+                      Submit photo essays, civic reels, and testimonies from grassroots dialogues.
+                    </span>
+                  </div>
+                  <div className={`p-2.5 rounded-xl border ${isLightMode ? 'bg-slate-50 border-slate-200' : 'bg-white/5 border-white/10'}`}>
+                    <span className="font-black block">5,000+ Online Reach Campaign</span>
+                    <span className={`text-[10px] ${isLightMode ? 'text-slate-600' : 'text-gray-400'}`}>
+                      Coordinated press, KMUN &amp; social amplification leading up to National Launch.
+                    </span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActionDetailModal(null);
+                    const el = document.getElementById('section-story-wall');
+                    if (el) el.scrollIntoView({ behavior: 'smooth' });
+                  }}
+                  className="w-full py-2 rounded-full bg-[#00C4CC] text-black font-black uppercase text-[10px] tracking-wider cursor-pointer hover:brightness-105"
+                >
+                  Jump to Live Story Wall
+                </button>
+              </div>
+            )}
+
+            {actionDetailModal === 'fund' && (
+              <div className="space-y-2 text-xs">
+                {[
+                  { tier: 'Annual Organization Membership', desc: 'Onboard your youth-led CBO/NGO onto DVAP visibility & quarterly MEL reviews.' },
+                  { tier: 'Partnership Grants & Corporate Sponsorship', desc: 'Co-fund regional peace forums, training workshops, and county advocacy teams.' },
+                  { tier: 'Direct M-Pesa Micro-Support', desc: 'Channel transparent grassroots backing directly to verified county peace initiatives.' }
+                ].map((item) => (
+                  <div
+                    key={item.tier}
+                    className={`p-2.5 rounded-xl border ${
+                      isLightMode ? 'bg-amber-50/70 border-amber-200' : 'bg-white/5 border-[#E5B80B]/25'
+                    }`}
+                  >
+                    <span className="font-black block">{item.tier}</span>
+                    <span className={`text-[10px] block mt-0.5 ${isLightMode ? 'text-slate-600' : 'text-gray-300'}`}>
+                      {item.desc}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className={`flex items-center justify-between gap-2 pt-2 border-t ${
+              isLightMode ? 'border-gray-200' : 'border-white/10'
+            }`}>
+              <button
+                type="button"
+                onClick={() => {
+                  setActionDetailModal(null);
+                  if (onOpenSubmitModal) onOpenSubmitModal();
+                }}
+                className="font-black uppercase text-[10px] px-4 py-1.5 rounded-full bg-[#E5B80B] text-black hover:brightness-105 transition-all cursor-pointer"
+              >
+                {actionDetailModal === 'career'
+                  ? 'Apply / Express Interest'
+                  : actionDetailModal === 'media'
+                  ? 'Submit Story / Pitch'
+                  : 'Pledge / Partner Now'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setActionDetailModal(null)}
+                className={`font-black uppercase text-[10px] px-5 py-1.5 rounded-full transition-all cursor-pointer ${
+                  isLightMode
+                    ? 'bg-[#003355] text-white hover:bg-[#00223f]'
+                    : 'bg-white text-black hover:bg-[#00C4CC]'
                 }`}
               >
                 Close

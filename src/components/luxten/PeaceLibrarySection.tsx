@@ -36,7 +36,9 @@ import {
   ChevronRight,
   Radio,
   SlidersHorizontal,
-  Compass
+  Compass,
+  UploadCloud,
+  FilePlus2
 } from 'lucide-react';
 
 export type LibraryCategoryKey = 
@@ -97,6 +99,18 @@ export const PeaceLibrarySection: React.FC<PeaceLibrarySectionProps> = ({
   const [isPlayingAudio, setIsPlayingAudio] = useState<boolean>(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [copiedCitation, setCopiedCitation] = useState<boolean>(false);
+  const [userUploads, setUserUploads] = useState<LibraryItem[]>([]);
+  const [uploadedFileUrls, setUploadedFileUrls] = useState<Record<string, { url: string; fileName: string }>>({});
+  const [showContributeModal, setShowContributeModal] = useState<boolean>(false);
+  const [uploadTitle, setUploadTitle] = useState<string>('');
+  const [uploadCategory, setUploadCategory] = useState<Exclude<LibraryCategoryKey, 'all'>>('papers');
+  const [uploadAuthor, setUploadAuthor] = useState<string>('');
+  const [uploadRegion, setUploadRegion] = useState<string>('Kenya (47 Counties)');
+  const [uploadSdgTarget, setUploadSdgTarget] = useState<string>('SDG 16.7');
+  const [uploadSummary, setUploadSummary] = useState<string>('');
+  const [uploadFile, setUploadFile] = useState<File | null>(null);
+  const [isDraggingFile, setIsDraggingFile] = useState<boolean>(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const streamScrollRef = useRef<HTMLDivElement>(null);
 
   // Auto-scroll stream to top when category changes
@@ -104,7 +118,7 @@ export const PeaceLibrarySection: React.FC<PeaceLibrarySectionProps> = ({
     if (streamScrollRef.current) {
       streamScrollRef.current.scrollTo({ top: 0, behavior: 'smooth' });
     }
-  }, [selectedCategory]);
+  }, [selectedCategory, userUploads.length]);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -128,7 +142,129 @@ export const PeaceLibrarySection: React.FC<PeaceLibrarySectionProps> = ({
   };
 
   const handleDownload = (item: LibraryItem) => {
+    const uploadedAsset = uploadedFileUrls[item.id];
+    if (uploadedAsset) {
+      const link = document.createElement('a');
+      link.href = uploadedAsset.url;
+      link.download = uploadedAsset.fileName;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      showToast(`Downloading "${uploadedAsset.fileName}" (${item.size}).`);
+      return;
+    }
     showToast(`Downloading verified copy of "${item.title}" (${item.size}).`);
+  };
+
+  const formatFileSize = (bytes: number): string => {
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  };
+
+  const detectFormatFromFile = (file: File | null, cat: Exclude<LibraryCategoryKey, 'all'>): { formatType: ResourceFormatType; formatLabel: string } => {
+    const name = file?.name.toLowerCase() || '';
+    if (name.endsWith('.mp4') || name.endsWith('.mov') || name.endsWith('.webm') || cat === 'videos') {
+      return { formatType: 'video', formatLabel: 'Community Video Upload' };
+    }
+    if (name.endsWith('.mp3') || name.endsWith('.wav') || name.endsWith('.m4a') || cat === 'audio') {
+      return { formatType: 'audio', formatLabel: 'Community Audio Upload' };
+    }
+    if (name.endsWith('.png') || name.endsWith('.jpg') || name.endsWith('.jpeg') || name.endsWith('.webp') || cat === 'photos') {
+      return { formatType: 'image', formatLabel: 'Community Photo Upload' };
+    }
+    if (cat === 'toolkits') {
+      return { formatType: 'toolkit', formatLabel: 'Community Toolkit' };
+    }
+    if (name.endsWith('.txt') || name.endsWith('.md') || cat === 'articles') {
+      return { formatType: 'text', formatLabel: 'Field Dispatch Upload' };
+    }
+    return { formatType: 'pdf', formatLabel: 'Community PDF Contribution' };
+  };
+
+  const handleSelectedFile = (file: File | null) => {
+    if (!file) return;
+    setUploadFile(file);
+    if (!uploadTitle.trim()) {
+      const cleanName = file.name.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ');
+      setUploadTitle(cleanName);
+    }
+  };
+
+  const handleContributeSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!uploadFile && !uploadTitle.trim()) {
+      showToast('Please select a file or provide a resource title to contribute.');
+      return;
+    }
+
+    const finalTitle = uploadTitle.trim() || (uploadFile ? uploadFile.name.replace(/\.[^/.]+$/, '') : 'Community Contribution');
+    const finalAuthor = uploadAuthor.trim() || 'Community Contributor';
+    const { formatType, formatLabel } = detectFormatFromFile(uploadFile, uploadCategory);
+    const ext = uploadFile?.name.split('.').pop()?.toUpperCase() || 'PDF';
+    const fileSizeText = uploadFile ? `${formatFileSize(uploadFile.size)} ${ext}` : '1.2 MB PDF';
+    const categoryMeta = categories.find(c => c.key === uploadCategory);
+    const newId = `lib-upload-${Date.now()}`;
+
+    const coverByFormat: Record<ResourceFormatType, string> = {
+      pdf: 'https://images.unsplash.com/photo-1450133064473-71024230f91b?q=80&w=1200&auto=format&fit=crop',
+      toolkit: 'https://images.unsplash.com/photo-1577962917302-cd874c4e31d2?q=80&w=1200&auto=format&fit=crop',
+      video: 'https://images.unsplash.com/photo-1529156069898-49953e39b3ac?q=80&w=1200&auto=format&fit=crop',
+      audio: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?q=80&w=1200&auto=format&fit=crop',
+      image: 'https://images.unsplash.com/photo-1517486808906-6ca8b3f04846?q=80&w=1200&auto=format&fit=crop',
+      text: 'https://images.unsplash.com/photo-1434030216411-0b793f4b4173?q=80&w=1200&auto=format&fit=crop',
+    };
+
+    const newItem: LibraryItem = {
+      id: newId,
+      category: uploadCategory,
+      categoryLabel: categoryMeta?.label || 'Community Contributions',
+      format: formatLabel,
+      formatType,
+      title: finalTitle,
+      subtitle: `${uploadRegion} • Community-Contributed Archive Record`,
+      description: uploadSummary.trim() || `Verified community upload contributed to expand the Pamoja 16 ${uploadRegion} SDG 16 repository.`,
+      author: finalAuthor,
+      year: `${new Date().getFullYear()} / Community Upload`,
+      sdgTarget: uploadSdgTarget,
+      durationOrPages: uploadFile ? uploadFile.name : 'Community Record',
+      size: fileSizeText,
+      coverImage: uploadFile && formatType === 'image' ? URL.createObjectURL(uploadFile) : coverByFormat[formatType],
+      tags: ['Community Upload', uploadRegion.split(' ')[0], uploadSdgTarget, ext],
+      downloadsCount: '1',
+      fullExcerpt: {
+        summary: uploadSummary.trim() || `Contributed by ${finalAuthor} (${uploadRegion}) to strengthen public civic memory and grassroots peacebuilding documentation across East Africa.`,
+        chapters: [
+          `Source File: ${uploadFile ? uploadFile.name : finalTitle}`,
+          `Region Coverage: ${uploadRegion}`,
+          `Submitted Sector: ${categoryMeta?.label || 'Knowledge Archive'}`
+        ],
+        keyTakeaways: [
+          'Community-contributed files strengthen open grassroots accountability and regional SDG 16 peer learning.',
+          'Indexed into the live Pamoja 16 Knowledge Vault for immediate access and citation.'
+        ],
+        sampleCitation: `${finalAuthor}. (${new Date().getFullYear()}). ${finalTitle} [${formatLabel}]. Pamoja 16 Open Knowledge Vault.`
+      }
+    };
+
+    if (uploadFile) {
+      const objectUrl = URL.createObjectURL(uploadFile);
+      setUploadedFileUrls(prev => ({
+        ...prev,
+        [newId]: { url: objectUrl, fileName: uploadFile.name }
+      }));
+    }
+
+    setUserUploads(prev => [newItem, ...prev]);
+    setSelectedCategory('all');
+    setSelectedFormat('all');
+    setSearchQuery('');
+    setShowContributeModal(false);
+    setUploadTitle('');
+    setUploadAuthor('');
+    setUploadSummary('');
+    setUploadFile(null);
+    showToast(`Added "${finalTitle}" to the growing Pamoja 16 Library!`);
   };
 
   const handleCopyCitation = (citation: string) => {
@@ -138,8 +274,138 @@ export const PeaceLibrarySection: React.FC<PeaceLibrarySectionProps> = ({
     setTimeout(() => setCopiedCitation(false), 2500);
   };
 
-  // Comprehensive Knowledge Archive Data spanning Peace, Justice, and SDG 16
+  // Comprehensive Knowledge Archive Data spanning Pamoja 16 Team Docs, East Africa & SDG 16
   const libraryData: LibraryItem[] = [
+    // Team Pamoja 16 Official Proposal & Coalition Dossiers + East Africa Regional Accords
+    {
+      id: 'lib-pamoja-proposal',
+      category: 'papers',
+      categoryLabel: 'Research Papers & SDG 16 Briefs',
+      format: 'Pamoja 16 Team Dossier',
+      formatType: 'pdf',
+      title: 'Pamoja 16 Initiative: Digital Visibility & Accountability Platform (DVAP) Proposal',
+      subtitle: 'Empowering Youth for Peace, Justice, and Strong Institutions through Digital Innovation (2025–2026)',
+      description: 'Official 12-month foundational project proposal authored by Ziel Chan Bol & Victor Mwangolo in collaboration with KMUN and Africa for SDGs. Establishes the 4-component roadmap, 5 core DVAP features, participatory MEL, and national launch plan.',
+      author: 'Ziel Chan Bol & Victor Mwangolo (Pamoja 16)',
+      year: 'July 2025 / Team Proposal',
+      sdgTarget: 'SDG 16.6 & 16.7',
+      durationOrPages: '9 Pages • 5-Phase Matrix',
+      size: '1.6 MB PDF',
+      coverImage: 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?q=80&w=1200&auto=format&fit=crop',
+      tags: ['Pamoja 16 Proposal', 'DVAP MVP', 'KMUN', 'MEL Framework'],
+      downloadsCount: '2,480',
+      fullExcerpt: {
+        summary: 'Despite numerous youth-led SDG 16 initiatives across Kenya and East Africa, grassroots peace and governance work remains fragmented and under-documented. The Pamoja 16 Initiative bridges this gap through a legally registered youth-led NGO and the 5-feature DVAP platform.',
+        chapters: [
+          'Component 1: Organizational Establishment (NGO registration, Board + 5 staff, bylaws & MOUs — Aug–Oct 2025)',
+          'Component 2: Youth Empowerment & Civic Engagement (Regional dialogues, workshops & 3+ county advocacy teams)',
+          'Component 3: DVAP MVP (Submission Portal, Impact Dashboard, Story Wall, Resource Library & Interactive Map)',
+          'Component 4: Participatory MEL (Usage monitoring, quarterly learning reviews & national SDG 16 reporting)',
+          'Phase 5 Launch: National Launch Event & Impact Report Publication (June 1–22, 2026)'
+        ],
+        keyTakeaways: [
+          'Expected Phase 1 Results: 50+ youth-led groups onboarded, 200+ initiatives documented, 500+ youth mobilized, and 5,000+ online impressions.',
+          'Sustainability combines annual organization memberships, partnership grants, corporate sponsorships, and university volunteer internships.'
+        ],
+        sampleCitation: 'Bol, Z. C., & Mwangolo, V. (2025). Project Proposal: Pamoja 16 Initiative — Empowering Youth for Peace, Justice, and Strong Institutions. Nairobi: Pamoja 16.'
+      }
+    },
+    {
+      id: 'lib-pamoja-coalition',
+      category: 'toolkits',
+      categoryLabel: 'Action Toolkits & Field Manuals',
+      format: 'Coalition & UN Roster',
+      formatType: 'toolkit',
+      title: 'Pamoja 16 Coalition Directory: 10 Partner Orgs & 4 UN SDG 16 Agencies',
+      subtitle: 'Operational Alliance Linking Kenyan Youth Networks with FAO, UNHCR, UNICEF & IOM',
+      description: 'Official team partner roster mapping collaborating youth organizations, research institutes (UoN Wangari Maathai Institute, RCK, Youth Alive, OAYouth), and UN SDG 16 donor implementing partners for co-funding and policy alignment.',
+      author: 'Pamoja 16 Partnership Desk',
+      year: '2025–2026 / Coalition Roster',
+      sdgTarget: 'SDG 16.a & 17.17',
+      durationOrPages: '14 Agencies • Alliance Matrix',
+      size: '1.1 MB Toolkit',
+      coverImage: 'https://images.unsplash.com/photo-1577962917302-cd874c4e31d2?q=80&w=1200&auto=format&fit=crop',
+      tags: ['Coalition Partners', 'FAO & UNHCR', 'UNICEF & IOM', 'Wangari Maathai Institute'],
+      downloadsCount: '1,940',
+      fullExcerpt: {
+        summary: 'Prepared by the Pamoja 16 founding team, this directory aligns local youth-led peacebuilders and legal clinics with international UN SDG 16 implementing agencies to eliminate duplication and unlock donor matchmaking.',
+        chapters: [
+          'Youth & Civic Allies (1–5): Youth for SDGs Kenya, YSD Machakos, Youth Alive, OAYouth Kenya, Champions for SDG Youth',
+          'Peace, Refugee & Academic Allies (6–10): Refugee Consortium of Kenya (RCK), JPIC, Amani Forum, UoN Wangari Maathai Institute, Peace with Land Kenya',
+          'UN Implementing & Donor Partners: Food and Agriculture Organization (FAO), UNHCR, UNICEF, and IOM'
+        ],
+        keyTakeaways: [
+          'Partnering across academic (UoN WMI), refugee protection (RCK, UNHCR, IOM), and youth networks (KMUN, OAYouth) anchors credibility.',
+          '5+ signed MOUs form the core institutional KPI for Phase 3 coalition rollout.'
+        ],
+        sampleCitation: 'Pamoja 16 Coalition Desk. (2025). Organizations & UN SDG 16 Implementing Partners Directory. Nairobi: Pamoja 16.'
+      }
+    },
+    {
+      id: 'lib-eac-igad-accord',
+      category: 'history',
+      categoryLabel: 'Historical Accords & Treaties',
+      format: 'Regional Peace Protocol',
+      formatType: 'pdf',
+      title: 'East Africa & IGAD Cross-Border Youth Peace Protocol (6-Nation Archive)',
+      subtitle: 'Joint Mediation Standards Across Kenya, South Sudan, Tanzania, Rwanda, Uganda & Somalia',
+      description: 'Cross-border civic peacebuilding framework connecting youth mediation corridors from Juba, Mogadishu, and Gulu to Kigali, Dodoma, Arusha, and Nairobi under EAC and IGAD early-warning mandates.',
+      author: 'EAC Youth Peace Desk & IGAD CEWARN',
+      year: '2024 / Regional Treaty',
+      sdgTarget: 'SDG 16.1 & 16.a',
+      durationOrPages: '64 Pages • 6-Nation Protocol',
+      size: '2.9 MB PDF',
+      coverImage: 'https://images.unsplash.com/photo-1526666923127-b2970f64b422?q=80&w=1200&auto=format&fit=crop',
+      tags: ['EAC Protocol', 'IGAD', 'South Sudan & Somalia', 'Rwanda & Uganda', 'Tanzania'],
+      downloadsCount: '4,860',
+      fullExcerpt: {
+        summary: 'Synchronizing grassroots mediation across East Africa, this protocol links Kenya’s county peace committees with South Sudan’s Upper Nile dialogue hubs, Somalia’s Benadir reconciliation desks, Rwanda’s district civic labs, Uganda’s Acholi forums, and Tanzania’s Arusha corridor.',
+        chapters: [
+          'Chapter 1: Cross-Border Youth Early Warning & Conflict Prevention Mesh',
+          'Chapter 2: South Sudan (Juba/Wau) & Somalia (Mogadishu/Hargeisa) Youth Dialogue Corridors',
+          'Chapter 3: Great Lakes Civic Reconciliation (Rwanda Kigali Labs & Uganda Kampala/Gulu Hubs)',
+          'Chapter 4: Tanzania (Arusha/Dodoma) & Kenya Borderland Peace Governance Standards'
+        ],
+        keyTakeaways: [
+          'Youth-led early warning protocols cut cross-border rumor escalation across pastoral and urban corridors.',
+          'Shared regional SDG 16 telemetry lets local hubs benchmark justice access across all 6 EAC/Horn chapters.'
+        ],
+        sampleCitation: 'East African Community & IGAD CEWARN. (2024). Regional Youth, Peace & Security Cross-Border Protocol. Arusha: EAC Secretariat.'
+      }
+    },
+    {
+      id: 'lib-ea-governance-index',
+      category: 'articles',
+      categoryLabel: 'Articles & Investigative Reports',
+      format: '6-Nation Field Dispatch',
+      formatType: 'text',
+      title: 'From Kigali to Mogadishu: East African Youth Civic Audits & Justice Clinics',
+      subtitle: 'Comparative Field Report on Budget Accountability & Grassroots Peace Hubs Across 6 Chapters',
+      description: 'Investigative synthesis tracking how youth social auditors and community paralegals operate across Kenya, Tanzania, Uganda, Rwanda, South Sudan, and Somalia to strengthen local transparency.',
+      author: 'Pamoja 16 East Africa Observers',
+      year: '2025 / Regional Dispatch',
+      sdgTarget: 'SDG 16.3 & 16.6',
+      durationOrPages: '18 Min Read • 6 Chapters',
+      size: '1.5 MB Dispatch',
+      coverImage: 'https://images.unsplash.com/photo-1517486808906-6ca8b3f04846?q=80&w=1200&auto=format&fit=crop',
+      tags: ['East Africa', 'Kigali', 'Kampala', 'Dodoma', 'Juba', 'Mogadishu'],
+      downloadsCount: '3,720',
+      fullExcerpt: {
+        summary: 'Comparing community-led justice clinics in Huye and Mbarara with budget audits in Dar es Salaam, Nairobi, and Garowe reveals a shared youth blueprint: open local data paired with respected community mediation.',
+        chapters: [
+          'Dispatch 1: Nairobi, Mombasa & Kisumu — Ward Social Audits and Restorative Circles',
+          'Dispatch 2: Kampala & Gulu — University Legal Aid & Acholi Peace Assemblies',
+          'Dispatch 3: Kigali & Huye — Youth Innovation Councils and District Justice Desks',
+          'Dispatch 4: Dodoma, Dar es Salaam & Arusha — Ward Governance & Regional Advocacy',
+          'Dispatch 5: Juba & Mogadishu — Resilience Grants and Reconciliation Corridors'
+        ],
+        keyTakeaways: [
+          'Digitally documented community audits give regional ministries and UN agencies verifiable youth impact data.',
+          'Cross-chapter peer learning accelerates replication of proven mediation toolkits.'
+        ],
+        sampleCitation: 'Pamoja 16 East Africa Observers. (2025). From Kigali to Mogadishu: Youth Civic Audits & Justice Clinics. Nairobi: Pamoja 16 Archive.'
+      }
+    },
     // 02 Legislation & Charters
     {
       id: 'lib-1',
@@ -756,36 +1022,48 @@ export const PeaceLibrarySection: React.FC<PeaceLibrarySectionProps> = ({
     }
   ];
 
-  // Numbered categories list matching the reference screenshot design
-  const categories: { 
-    id: string;
-    key: LibraryCategoryKey; 
-    label: string; 
-    shortTag: string;
-    icon: React.ComponentType<{ className?: string }>; 
-    count: number; 
-    desc: string 
-  }[] = [
-    { id: '01', key: 'all', label: 'All Knowledge Assets', shortTag: 'Master Vault', icon: Layers, count: 124, desc: 'Master archive across all media formats & categories' },
-    { id: '02', key: 'legislation', label: 'Constitutional & Statutory Laws', shortTag: 'Statutes & Codes', icon: ShieldCheck, count: 19, desc: 'Constitution 2010, Access to Info Act, NCIC Cap 66B' },
-    { id: '03', key: 'history', label: 'Historical Accords & Treaties', shortTag: 'Peace Treaties', icon: Scroll, count: 18, desc: 'Serena Accords 2008, TJRC Inquiry, Modogashe Declarations' },
-    { id: '04', key: 'papers', label: 'Research Papers & SDG 16 Briefs', shortTag: 'Policy & Academic', icon: GraduationCap, count: 22, desc: 'UN VNR metrics, KIPPRA devolution reports, ADR studies' },
-    { id: '05', key: 'videos', label: 'Civic Documentaries & 4K Footage', shortTag: 'Video Broadcasts', icon: Video, count: 14, desc: '4K caravans, Wajir peace films, civic hearing recordings' },
-    { id: '06', key: 'audio', label: 'Podcasts & Oral Histories', shortTag: 'Audio & Transcripts', icon: Headphones, count: 16, desc: 'Oral histories, radio de-escalation broadcasts, podcasts' },
-    { id: '07', key: 'toolkits', label: 'Action Toolkits & Field Manuals', shortTag: 'Civic Checklists', icon: FolderGit2, count: 20, desc: 'Paralegal handbooks, county budget social audit manuals' },
-    { id: '08', key: 'books', label: 'Books & Jurisprudential Treatises', shortTag: 'Legal Treatises', icon: BookMarked, count: 12, desc: 'Wangari Maathai archives, African restorative jurisprudence' },
-    { id: '09', key: 'photos', label: 'Historical Photo Archives', shortTag: 'Visual Gallery', icon: ImageIcon, count: 15, desc: 'Democratic struggle, peace caravans, Katiba photo exhibits' },
-    { id: '10', key: 'articles', label: 'Articles & Investigative Reports', shortTag: 'Field Dispatches', icon: FileText, count: 26, desc: 'Grassroots restorative justice, informal settlement dispatches' }
-  ];
+  // Numbered categories list with live increment from user uploads
+  const categories = useMemo(() => {
+    const base: {
+      id: string;
+      key: LibraryCategoryKey;
+      label: string;
+      shortTag: string;
+      icon: React.ComponentType<{ className?: string }>;
+      count: number;
+      desc: string;
+    }[] = [
+      { id: '01', key: 'all', label: 'All Knowledge Assets', shortTag: 'East Africa + Team', icon: Layers, count: 128, desc: 'Master archive across Pamoja 16 dossiers & 6 East African chapters' },
+      { id: '02', key: 'legislation', label: 'Constitutional & Statutory Laws', shortTag: 'Statutes & Codes', icon: ShieldCheck, count: 19, desc: 'Constitution 2010, Access to Info Act, NCIC Cap 66B' },
+      { id: '03', key: 'history', label: 'Regional & Historical Accords', shortTag: 'EAC · IGAD · Kenya', icon: Scroll, count: 19, desc: 'EAC & IGAD protocols, Serena Accords 2008, TJRC, Modogashe' },
+      { id: '04', key: 'papers', label: 'Proposal, Papers & SDG 16 Briefs', shortTag: 'DVAP & Policy', icon: GraduationCap, count: 23, desc: 'Pamoja 16 DVAP Proposal, UN VNR metrics & KIPPRA studies' },
+      { id: '05', key: 'videos', label: 'Civic Documentaries & 4K Footage', shortTag: 'Video Broadcasts', icon: Video, count: 14, desc: '4K caravans, Wajir peace films, civic hearing recordings' },
+      { id: '06', key: 'audio', label: 'Podcasts & Oral Histories', shortTag: 'Audio & Transcripts', icon: Headphones, count: 16, desc: 'Oral histories, radio de-escalation broadcasts, podcasts' },
+      { id: '07', key: 'toolkits', label: 'Coalition & Field Toolkits', shortTag: '14 Allies & Manuals', icon: FolderGit2, count: 21, desc: 'Coalition & UN partner roster, paralegal & budget audit guides' },
+      { id: '08', key: 'books', label: 'Books & Jurisprudential Treatises', shortTag: 'Legal Treatises', icon: BookMarked, count: 12, desc: 'Wangari Maathai archives, African restorative jurisprudence' },
+      { id: '09', key: 'photos', label: 'Historical Photo Archives', shortTag: 'Visual Gallery', icon: ImageIcon, count: 15, desc: 'Democratic struggle, peace caravans, Katiba photo exhibits' },
+      { id: '10', key: 'articles', label: 'East Africa Field Dispatches', shortTag: '6-Nation Reports', icon: FileText, count: 27, desc: 'Kenya, Uganda, Rwanda, Tanzania, South Sudan & Somalia reports' }
+    ];
+
+    return base.map(cat => {
+      if (cat.key === 'all') {
+        return { ...cat, count: cat.count + userUploads.length };
+      }
+      const extra = userUploads.filter(u => u.category === cat.key).length;
+      return { ...cat, count: cat.count + extra };
+    });
+  }, [userUploads]);
+
+  const allLibraryItems = useMemo(() => [...userUploads, ...libraryData], [userUploads]);
 
   // Active Category details
   const activeCategoryMeta = useMemo(() => {
     return categories.find(c => c.key === selectedCategory) || categories[0];
-  }, [selectedCategory]);
+  }, [selectedCategory, categories]);
 
   // Filtered Items for the dynamic right side
   const filteredItems = useMemo(() => {
-    return libraryData.filter(item => {
+    return allLibraryItems.filter(item => {
       // Category match
       if (selectedCategory !== 'all' && item.category !== selectedCategory) {
         return false;
@@ -809,59 +1087,68 @@ export const PeaceLibrarySection: React.FC<PeaceLibrarySectionProps> = ({
       }
       return true;
     });
-  }, [selectedCategory, selectedFormat, searchQuery]);
+  }, [allLibraryItems, selectedCategory, selectedFormat, searchQuery]);
 
   return (
     <div className="flex-1 min-h-0 flex flex-row gap-1.5 sm:gap-2.5 md:gap-3.5 w-full h-full py-0.5 sm:py-1 overflow-hidden">
       
       {/* ========================================================================= */}
-      {/* LEFT SIDE: CONSISTENT & ANCHORED CATEGORY SELECTOR COLUMN (MATCHES SCREENSHOT) */}
+      {/* LEFT SIDE: CONSISTENT & ANCHORED CATEGORY SELECTOR COLUMN                 */}
       {/* ========================================================================= */}
       <aside className={`w-[130px] xs:w-[150px] sm:w-[210px] md:w-[280px] lg:w-[330px] xl:w-[360px] shrink-0 h-full flex flex-col justify-between rounded-xl sm:rounded-2xl border p-1.5 sm:p-2.5 md:p-3 transition-colors duration-300 min-h-0 overflow-hidden ${
         isLightMode 
-          ? 'bg-white/95 border-[#005587]/20 shadow-sm' 
-          : 'bg-[#0a0f1d]/95 border-white/10 shadow-2xl backdrop-blur-md'
+          ? 'bg-white border-[#003355]/15 shadow-sm' 
+          : 'bg-[#0b1120] border-white/15 shadow-2xl'
       }`}>
         
-        {/* Top Header Block (Matches the Reference Screenshot Pill & Display Typography) */}
-        <div className="shrink-0 pb-1.5 sm:pb-2 border-b border-white/10">
+        {/* Top Header Block */}
+        <div className={`shrink-0 pb-1.5 sm:pb-2 border-b ${
+          isLightMode ? 'border-[#003355]/15' : 'border-white/10'
+        }`}>
           
-          {/* Eyebrow Pill Tag */}
-          <div className="inline-flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2.5 py-0.5 rounded-full bg-orange-500/10 border border-orange-500/30 text-orange-400 text-[6.5px] xs:text-[7px] sm:text-[8px] md:text-[8.5px] font-black tracking-wider uppercase mb-0.5 sm:mb-1">
-            <span className="w-1 h-1 sm:w-1.5 sm:h-1.5 rounded-full bg-orange-400 animate-pulse" />
+          {/* Eyebrow Matte Pill Tag */}
+          <div className="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-0.5 rounded-full bg-[#00C4CC] text-black text-[6.5px] xs:text-[7px] sm:text-[8px] md:text-[8.5px] font-black tracking-wider uppercase mb-0.5 sm:mb-1">
+            <span className="w-1 h-1 sm:w-1.5 sm:h-1.5 rounded-full bg-[#0b1120] animate-pulse" />
             <span className="truncate">SDG 16 VAULT</span>
           </div>
 
-          {/* Headline (Two-tone bold display font) */}
+          {/* Headline */}
           <h2 className={`text-[10px] xs:text-[11px] sm:text-sm md:text-base lg:text-[17px] font-black uppercase tracking-tight leading-tight ${
-            isLightMode ? 'text-[#002b49]' : 'text-white'
+            isLightMode ? 'text-[#00223f]' : 'text-white'
           }`}>
             <span className="block sm:inline">PEACE &amp; </span>
-            <span className="text-orange-400 dark:text-[#00C4CC]">ARCHIVE</span>
+            <span className={isLightMode ? 'text-[#005587]' : 'text-[#00C4CC]'}>ARCHIVE</span>
           </h2>
 
-          <p className="text-[6.5px] sm:text-[7.5px] md:text-[8px] text-gray-400 font-medium leading-tight mt-0.5 sm:mt-1 line-clamp-1 sm:line-clamp-2 hidden xs:block">
-            Verified historical accords, statutes, audio, toolkits &amp; research.
+          <p className={`text-[6.5px] sm:text-[7.5px] md:text-[8px] font-medium leading-tight mt-0.5 sm:mt-1 line-clamp-1 sm:line-clamp-2 hidden xs:block ${
+            isLightMode ? 'text-slate-600' : 'text-gray-400'
+          }`}>
+            Pamoja 16 team dossiers, East Africa accords, statutes &amp; toolkits.
           </p>
 
-          {/* Search Box on Left to Quickly Filter Content */}
+          {/* Search Box */}
           <div className="relative mt-1 sm:mt-2">
-            <Search className="w-2.5 h-2.5 sm:w-3.5 sm:h-3.5 text-gray-400 absolute left-1.5 sm:left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className={`w-2.5 h-2.5 sm:w-3.5 sm:h-3.5 absolute left-2 sm:left-2.5 top-1/2 -translate-y-1/2 pointer-events-none ${
+              isLightMode ? 'text-[#005587]' : 'text-gray-400'
+            }`} />
             <input 
               type="text"
               placeholder="Search..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className={`w-full pl-5 sm:pl-8 pr-4 sm:pr-7 py-1 sm:py-1.5 rounded-lg sm:rounded-xl text-[8px] xs:text-[8.5px] sm:text-[9.5px] md:text-[10px] font-medium outline-none transition-all ${
+              className={`w-full pl-5 sm:pl-8 pr-4 sm:pr-7 py-1 sm:py-1.5 rounded-full text-[8px] xs:text-[8.5px] sm:text-[9.5px] md:text-[10px] font-medium outline-none transition-all border ${
                 isLightMode 
-                  ? 'bg-gray-100 text-gray-900 border border-gray-200 focus:border-[#005587] focus:bg-white' 
-                  : 'bg-black/50 text-white border border-white/10 focus:border-[#00C4CC] focus:bg-black/80'
+                  ? 'bg-slate-100 text-[#00223f] border-[#003355]/15 focus:border-[#005587] focus:bg-white' 
+                  : 'bg-[#071120] text-white border-white/15 focus:border-[#00C4CC]'
               }`}
             />
             {searchQuery && (
               <button 
+                type="button"
                 onClick={() => setSearchQuery('')}
-                className="absolute right-1 sm:right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white"
+                className={`absolute right-1.5 sm:right-2 top-1/2 -translate-y-1/2 cursor-pointer ${
+                  isLightMode ? 'text-slate-500 hover:text-black' : 'text-gray-400 hover:text-white'
+                }`}
                 aria-label="Clear Search"
               >
                 <X className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
@@ -870,11 +1157,13 @@ export const PeaceLibrarySection: React.FC<PeaceLibrarySectionProps> = ({
           </div>
         </div>
 
-        {/* Consistent Numbered Category List (Does NOT change when right side scrolls) */}
+        {/* Consistent Numbered Category List */}
         <div className="flex-1 min-h-0 overflow-y-auto my-1 sm:my-1.5 pr-0.5 sm:pr-1 space-y-0.5 sm:space-y-1 custom-scrollbar">
-          <div className="flex items-center justify-between text-[6px] xs:text-[6.5px] sm:text-[7.5px] font-mono uppercase tracking-wider text-gray-400 px-1 py-0.5 font-bold">
+          <div className={`flex items-center justify-between text-[6px] xs:text-[6.5px] sm:text-[7.5px] font-mono uppercase tracking-wider px-1 py-0.5 font-bold ${
+            isLightMode ? 'text-slate-500' : 'text-gray-400'
+          }`}>
             <span className="truncate">Directory</span>
-            <span className="text-[#00C4CC] shrink-0">10 Sectors</span>
+            <span className={isLightMode ? 'text-[#005587] shrink-0' : 'text-[#00C4CC] shrink-0'}>10 Sectors</span>
           </div>
 
           {categories.map((cat) => {
@@ -887,35 +1176,35 @@ export const PeaceLibrarySection: React.FC<PeaceLibrarySectionProps> = ({
                 onClick={() => {
                   setSelectedCategory(cat.key);
                 }}
-                className={`w-full flex items-center justify-between p-1 sm:p-1.5 md:p-2 rounded-lg sm:rounded-xl text-left transition-all duration-200 cursor-pointer border group relative ${
+                className={`w-full flex items-center justify-between p-1 sm:p-1.5 md:p-2 rounded-xl text-left transition-all duration-200 cursor-pointer border group relative ${
                   isSelected
-                    ? isLightMode
-                      ? 'bg-gradient-to-r from-[#005587] to-[#004169] text-white border-[#005587] shadow-md ring-1 ring-[#005587]/30'
-                      : 'bg-gradient-to-r from-orange-500/25 via-[#005587]/40 to-[#00C4CC]/20 text-white border-orange-400/80 shadow-[0_0_16px_rgba(251,146,60,0.2)]'
+                    ? 'bg-[#E5B80B] text-black border-[#E5B80B] shadow-md'
                     : isLightMode
-                      ? 'bg-gray-50/80 text-gray-800 border-gray-200/70 hover:bg-gray-100 hover:text-black hover:border-gray-300'
-                      : 'bg-white/[0.02] text-gray-300 border-white/5 hover:bg-white/[0.07] hover:text-white hover:border-white/15'
+                      ? 'bg-slate-50 text-[#00223f] border-[#003355]/10 hover:bg-slate-100 hover:border-[#005587]/35'
+                      : 'bg-[#071120] text-gray-200 border-white/10 hover:bg-white/10 hover:text-white hover:border-white/25'
                 }`}
               >
                 <div className="flex items-center gap-1 sm:gap-2 min-w-0 pr-0.5 sm:pr-1">
                   
-                  {/* Numbered Index Badge (01, 02, 03... Matching the Screenshot) */}
+                  {/* Numbered Index Badge */}
                   <div className={`w-4 h-4 sm:w-5 sm:h-5 rounded-md sm:rounded-lg flex items-center justify-center font-mono text-[7.5px] sm:text-[9px] font-black shrink-0 transition-colors ${
                     isSelected
-                      ? 'bg-orange-400 text-black shadow-xs font-black'
+                      ? 'bg-[#0b1120] text-[#E5B80B] shadow-xs'
                       : isLightMode
-                        ? 'bg-gray-200 text-gray-700 group-hover:bg-[#005587] group-hover:text-white'
+                        ? 'bg-slate-200 text-[#003355] group-hover:bg-[#005587] group-hover:text-white'
                         : 'bg-white/10 text-gray-300 group-hover:bg-[#00C4CC] group-hover:text-black'
                   }`}>
                     {cat.id}
                   </div>
 
                   <div className="min-w-0">
-                    <span className="text-[8px] xs:text-[8.5px] sm:text-[9.5px] md:text-[10px] font-bold block truncate leading-tight tracking-tight">
+                    <span className="text-[8px] xs:text-[8.5px] sm:text-[9.5px] md:text-[10px] font-black block truncate leading-tight tracking-tight">
                       {cat.label}
                     </span>
                     <span className={`text-[6px] xs:text-[6.5px] sm:text-[7px] font-mono block truncate ${
-                      isSelected ? 'text-white/80' : 'text-gray-400'
+                      isSelected
+                        ? 'text-black/75 font-bold'
+                        : isLightMode ? 'text-slate-500' : 'text-gray-400'
                     }`}>
                       {cat.shortTag}
                     </span>
@@ -925,12 +1214,12 @@ export const PeaceLibrarySection: React.FC<PeaceLibrarySectionProps> = ({
                 {/* Active Indicator Arrow or Count */}
                 <div className="flex items-center gap-1 shrink-0">
                   {isSelected ? (
-                    <span className="w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-full bg-white text-black flex items-center justify-center shrink-0">
+                    <span className="w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-full bg-[#0b1120] text-white flex items-center justify-center shrink-0">
                       <ChevronRight className="w-2.5 h-2.5 sm:w-3 sm:h-3 stroke-[3]" />
                     </span>
                   ) : (
-                    <span className={`text-[6.5px] sm:text-[7.5px] font-mono font-semibold px-1 sm:px-1.5 py-0.2 rounded-full hidden xs:inline-block ${
-                      isLightMode ? 'bg-gray-200/80 text-gray-600' : 'bg-white/5 text-gray-400 group-hover:text-white'
+                    <span className={`text-[6.5px] sm:text-[7.5px] font-mono font-semibold px-1.5 py-0.2 rounded-full hidden xs:inline-block ${
+                      isLightMode ? 'bg-slate-200 text-[#003355]' : 'bg-white/10 text-gray-300 group-hover:text-white'
                     }`}>
                       {cat.count}
                     </span>
@@ -941,22 +1230,68 @@ export const PeaceLibrarySection: React.FC<PeaceLibrarySectionProps> = ({
           })}
         </div>
 
-        {/* Bottom Metadata & Contribute Action (Stays Consistent at the Bottom) */}
-        <div className={`pt-1.5 sm:pt-2 border-t shrink-0 flex items-center justify-between text-[6.5px] xs:text-[7px] sm:text-[8px] font-mono ${
-          isLightMode ? 'border-gray-200 text-gray-600' : 'border-white/10 text-gray-400'
+        {/* Contribute to Library CTA Card (Below Category Selector — White, Larger & Persuasive) */}
+        <div className={`mt-1.5 pt-2 border-t shrink-0 ${
+          isLightMode ? 'border-[#003355]/15' : 'border-white/15'
         }`}>
-          <div className="flex items-center gap-1 truncate">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0" />
-            <span className="truncate">47 Counties</span>
+          <div className={`rounded-2xl border-2 bg-white text-[#0b1120] p-2 sm:p-3.5 md:p-4 flex flex-col gap-2 sm:gap-2.5 transition-all ${
+            isLightMode
+              ? 'border-[#005587]/40 shadow-md'
+              : 'border-white shadow-2xl'
+          }`}>
+            {/* Top Pill Row */}
+            <div className="flex items-center justify-between gap-1.5 flex-wrap">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#00C4CC] text-black text-[6.5px] sm:text-[7.5px] font-mono font-black uppercase tracking-wider">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#0b1120] animate-pulse shrink-0" />
+                <span>Open Archive</span>
+              </span>
+              <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full bg-[#0b1120] text-[#E5B80B] text-[6.5px] sm:text-[7.5px] font-mono font-black uppercase">
+                {userUploads.length > 0 ? `+${userUploads.length} Uploaded` : '6 Nations • 14 Allies'}
+              </span>
+            </div>
+
+            {/* Persuasive Headline & Body */}
+            <div>
+              <h3 className="text-[9px] xs:text-[9.5px] sm:text-xs md:text-[13px] font-black uppercase tracking-tight leading-tight text-[#00223f]">
+                Contribute to the Growing Library
+              </h3>
+              <p className="hidden sm:block text-[8px] md:text-[9px] font-semibold leading-snug text-slate-700 mt-1">
+                Put your community&apos;s peacebuilding work on the official record. Upload reports, county accords, audio stories, or field toolkits so advocates, researchers, and UN partners can cite and amplify your impact.
+              </p>
+              <p className="sm:hidden text-[7px] font-semibold leading-tight text-slate-700 mt-0.5">
+                Share briefs, accords, audio &amp; toolkits across East Africa.
+              </p>
+            </div>
+
+            {/* Concrete Benefits / Accepted Files (Hidden on ultra-narrow mobile < sm) */}
+            <div className="hidden sm:flex flex-col gap-1 bg-slate-100 rounded-xl p-2 border border-slate-200">
+              <div className="flex items-center gap-1.5 text-[7.5px] md:text-[8.5px] font-bold text-[#00223f]">
+                <CheckCircle2 className="w-3 h-3 text-[#005587] shrink-0" />
+                <span>Instant open-access indexing &amp; APA citation</span>
+              </div>
+              <div className="flex items-center gap-1.5 text-[7.5px] md:text-[8.5px] font-bold text-[#00223f]">
+                <CheckCircle2 className="w-3 h-3 text-[#005587] shrink-0" />
+                <span>Visible to 6 regional chapters &amp; 14 partner orgs</span>
+              </div>
+              <div className="flex items-center gap-1.5 text-[7.5px] md:text-[8.5px] font-bold text-[#00223f]">
+                <CheckCircle2 className="w-3 h-3 text-[#005587] shrink-0" />
+                <span>PDF, Word, Audio MP3, Video MP4 &amp; Photos</span>
+              </div>
+            </div>
+
+            {/* Big Prominent Matte Yellow CTA Button */}
+            <button
+              type="button"
+              id="btn-contribute-library"
+              onClick={() => setShowContributeModal(true)}
+              className="w-full py-2 sm:py-2.5 px-3 rounded-full bg-[#E5B80B] hover:bg-[#00C4CC] text-black font-black text-[8px] xs:text-[8.5px] sm:text-[10px] uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer transition-all shadow-md"
+            >
+              <UploadCloud className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+              <span className="sm:hidden truncate">Upload Files</span>
+              <span className="hidden sm:inline truncate">Upload Files to Library</span>
+              <ArrowUpRight className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0 hidden sm:inline" />
+            </button>
           </div>
-          <button
-            onClick={onOpenSubmitModal}
-            className="text-orange-400 hover:text-orange-300 hover:underline font-bold flex items-center gap-0.5 cursor-pointer shrink-0"
-          >
-            <span className="hidden sm:inline">Deposit</span>
-            <span className="sm:hidden">Add</span>
-            <ArrowUpRight className="w-2.5 h-2.5" />
-          </button>
         </div>
 
       </aside>
@@ -966,32 +1301,36 @@ export const PeaceLibrarySection: React.FC<PeaceLibrarySectionProps> = ({
       {/* ========================================================================= */}
       <section className={`flex-1 min-h-0 h-full flex flex-col rounded-2xl border p-2.5 sm:p-3 overflow-hidden transition-colors duration-300 ${
         isLightMode 
-          ? 'bg-white/90 border-[#005587]/20 shadow-sm' 
-          : 'bg-[#080d1a]/90 border-white/10 shadow-2xl backdrop-blur-md'
+          ? 'bg-white border-[#003355]/15 shadow-sm' 
+          : 'bg-[#0b1120] border-white/15 shadow-2xl'
       }`}>
         
-        {/* Dynamic Category Banner Header (Updates with selected category) */}
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-1 pb-1.5 sm:pb-2 border-b border-white/10 shrink-0">
+        {/* Dynamic Category Banner Header */}
+        <div className={`flex flex-col sm:flex-row items-start sm:items-center justify-between gap-1 pb-1.5 sm:pb-2 border-b shrink-0 ${
+          isLightMode ? 'border-[#003355]/15' : 'border-white/10'
+        }`}>
           <div className="min-w-0">
             <div className="flex items-center gap-1 sm:gap-2 flex-wrap">
-              <span className="text-[7px] sm:text-[8px] font-mono font-bold px-1 sm:px-1.5 py-0.2 rounded-md bg-orange-500/20 text-orange-400 border border-orange-500/30">
+              <span className="text-[7px] sm:text-[8px] font-mono font-black px-2 py-0.5 rounded-full bg-[#E5B80B] text-black uppercase">
                 DIR {activeCategoryMeta.id}
               </span>
               <h3 className={`text-[10.5px] xs:text-[11.5px] sm:text-sm font-black uppercase tracking-tight truncate ${
-                isLightMode ? 'text-[#002b49]' : 'text-white'
+                isLightMode ? 'text-[#00223f]' : 'text-white'
               }`}>
                 {activeCategoryMeta.label}
               </h3>
-              <span className="text-[6.5px] sm:text-[7.5px] font-mono font-bold px-1.5 py-0.2 rounded-full bg-[#005587] text-white shrink-0">
+              <span className="text-[6.5px] sm:text-[7.5px] font-mono font-black px-2 py-0.5 rounded-full bg-[#00C4CC] text-black shrink-0">
                 {filteredItems.length}
               </span>
             </div>
-            <p className="text-[6.5px] sm:text-[8px] text-gray-400 font-medium leading-tight mt-0.5 truncate hidden xs:block">
+            <p className={`text-[6.5px] sm:text-[8px] font-medium leading-tight mt-0.5 truncate hidden xs:block ${
+              isLightMode ? 'text-slate-600' : 'text-gray-400'
+            }`}>
               {activeCategoryMeta.desc}
             </p>
           </div>
 
-          {/* Quick Format Filter Pills */}
+          {/* Quick Format Filter Matte Pills */}
           <div className="flex items-center gap-1 overflow-x-auto no-scrollbar max-w-full shrink-0 pt-0.5 sm:pt-0">
             {[
               { id: 'all', label: 'All' },
@@ -1004,13 +1343,14 @@ export const PeaceLibrarySection: React.FC<PeaceLibrarySectionProps> = ({
             ].map(fmt => (
               <button
                 key={fmt.id}
+                type="button"
                 onClick={() => setSelectedFormat(fmt.id)}
-                className={`px-1.5 sm:px-2 py-0.5 rounded-full text-[6.5px] xs:text-[7px] sm:text-[7.5px] font-bold uppercase transition-all whitespace-nowrap cursor-pointer shrink-0 ${
+                className={`px-2 py-0.5 rounded-full text-[6.5px] xs:text-[7px] sm:text-[7.5px] font-black uppercase transition-all whitespace-nowrap cursor-pointer shrink-0 border ${
                   selectedFormat === fmt.id
-                    ? 'bg-[#00C4CC] text-black shadow-xs font-black'
+                    ? 'bg-[#00C4CC] border-[#00C4CC] text-black shadow-xs'
                     : isLightMode
-                      ? 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                      : 'bg-white/5 text-gray-300 hover:bg-white/15'
+                      ? 'bg-slate-100 border-slate-200 text-[#003355] hover:bg-slate-200'
+                      : 'bg-[#071120] border-white/15 text-gray-200 hover:bg-white/15'
                 }`}
               >
                 {fmt.label}
@@ -1019,55 +1359,59 @@ export const PeaceLibrarySection: React.FC<PeaceLibrarySectionProps> = ({
           </div>
         </div>
 
-        {/* The Dedicated Scrollable Container (Scrolls independently while left remains static) */}
+        {/* Dedicated Scrollable Container */}
         <div 
           ref={streamScrollRef}
           className="flex-1 min-h-0 overflow-y-auto pr-1 sm:pr-1.5 my-2 space-y-2.5 custom-scrollbar"
         >
           
-          {/* Spotlight Hero Banner (Featured Item when in Overview mode) */}
+          {/* Spotlight Hero Banner (Pamoja 16 Team Dossier + Regional Anchor in Overview mode) */}
           {selectedCategory === 'all' && !searchQuery && selectedFormat === 'all' && (
-            <div className="relative rounded-2xl bg-gradient-to-r from-[#003859] via-[#005587] to-[#0a233a] border border-[#00C4CC]/30 overflow-hidden p-3 sm:p-3.5 text-white shadow-xl shrink-0">
+            <div className={`relative rounded-2xl border overflow-hidden p-3 sm:p-3.5 text-white shadow-xl shrink-0 ${
+              isLightMode ? 'bg-[#00223f] border-[#005587]' : 'bg-[#071120] border-[#00C4CC]/40'
+            }`}>
               <div 
                 className="absolute inset-0 bg-cover bg-center opacity-20 pointer-events-none"
-                style={{ backgroundImage: `url('https://images.unsplash.com/photo-1589829545856-d10d557cf95f?q=80&w=1200&auto=format&fit=crop')` }}
+                style={{ backgroundImage: `url('https://images.unsplash.com/photo-1551288049-bebda4e38f71?q=80&w=1200&auto=format&fit=crop')` }}
               />
               <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                 <div className="max-w-xl">
-                  <div className="flex items-center gap-1.5 mb-1">
-                    <span className="text-[7px] font-mono font-bold bg-[#E5B80B] text-black px-1.5 py-0.2 rounded-full uppercase">
-                      FLAGSHIP PILLAR
+                  <div className="flex items-center gap-1.5 mb-1 flex-wrap">
+                    <span className="text-[7px] font-mono font-black bg-[#E5B80B] text-black px-2 py-0.5 rounded-full uppercase">
+                      TEAM DOSSIER
                     </span>
-                    <span className="text-[7.5px] font-mono text-[#00C4CC]">
-                      SDG 16.3 &amp; 16.7 • CONSTITUTIONAL CODE
+                    <span className="text-[7.5px] font-mono font-bold text-[#00C4CC]">
+                      SDG 16.6 &amp; 16.7 • 6 EAST AFRICA CHAPTERS
                     </span>
                   </div>
                   <h3 className="text-sm sm:text-base font-black leading-tight uppercase tracking-tight">
-                    Constitution of Kenya 2010: Citizen Peace &amp; Devolution Framework
+                    Pamoja 16 Initiative: Official DVAP Proposal &amp; East Africa Accords
                   </h3>
                   <p className="text-[8px] sm:text-[8.5px] text-gray-200 font-medium leading-relaxed mt-0.5 line-clamp-2">
-                    The supreme pact of peace and justice establishing people's sovereignty, human rights protection, and devolution across Kenya's 47 counties.
+                    Foundational charter by Ziel Chan Bol &amp; Victor Mwangolo alongside EAC/IGAD protocols and 14 Kenya &amp; UN SDG 16 partner agencies.
                   </p>
                 </div>
 
                 <div className="flex items-center gap-1.5 shrink-0">
                   <button
+                    type="button"
                     onClick={() => {
-                      const item = libraryData.find(i => i.id === 'lib-1');
+                      const item = libraryData.find(i => i.id === 'lib-pamoja-proposal');
                       if (item) setActiveModalItem(item);
                     }}
-                    className="px-3 py-1.5 rounded-xl bg-[#00C4CC] hover:bg-white text-black font-black text-[9px] sm:text-[10px] uppercase transition-all flex items-center gap-1 shadow-md cursor-pointer"
+                    className="px-3.5 py-1.5 rounded-full bg-[#00C4CC] hover:bg-white text-black font-black text-[9px] sm:text-[10px] uppercase transition-all flex items-center gap-1 shadow-md cursor-pointer"
                   >
                     <Eye className="w-3 h-3" />
-                    <span>Explore Treatise</span>
+                    <span>Read Proposal</span>
                   </button>
                   <button
+                    type="button"
                     onClick={() => {
-                      const item = libraryData.find(i => i.id === 'lib-1');
+                      const item = libraryData.find(i => i.id === 'lib-pamoja-proposal');
                       if (item) handleDownload(item);
                     }}
-                    className="p-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/20 transition-all cursor-pointer"
-                    title="Download Constitution PDF"
+                    className="p-1.5 rounded-full bg-white text-black hover:bg-[#E5B80B] transition-all cursor-pointer"
+                    title="Download Proposal Brief"
                   >
                     <Download className="w-3.5 h-3.5" />
                   </button>
@@ -1079,20 +1423,25 @@ export const PeaceLibrarySection: React.FC<PeaceLibrarySectionProps> = ({
           {/* Filtered Records Stream / Dynamic Cards */}
           {filteredItems.length === 0 ? (
             <div className="text-center py-12 flex flex-col items-center justify-center">
-              <div className="w-10 h-10 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-gray-400 mb-2">
+              <div className={`w-10 h-10 rounded-full border flex items-center justify-center mb-2 ${
+                isLightMode ? 'bg-slate-100 border-slate-200 text-[#005587]' : 'bg-white/5 border-white/10 text-gray-400'
+              }`}>
                 <Search className="w-5 h-5" />
               </div>
-              <h4 className="text-xs font-bold text-gray-300">No Archive Records Match Your Current Filter</h4>
-              <p className="text-[8.5px] text-gray-400 mt-1 max-w-sm">
-                Try searching for keywords like "Constitution", "Accords", "Kofi Annan", "Audio", "Wajir" or reset the category filters.
+              <h4 className={`text-xs font-bold ${isLightMode ? 'text-[#00223f]' : 'text-gray-200'}`}>
+                No Archive Records Match Your Current Filter
+              </h4>
+              <p className={`text-[8.5px] mt-1 max-w-sm ${isLightMode ? 'text-slate-600' : 'text-gray-400'}`}>
+                Try searching for keywords like "Pamoja", "EAC", "Constitution", "Accords", "Audio", or reset filters.
               </p>
               <button
+                type="button"
                 onClick={() => {
                   setSelectedCategory('all');
                   setSelectedFormat('all');
                   setSearchQuery('');
                 }}
-                className="mt-3 px-3 py-1 bg-[#005587] text-white text-[9px] font-bold rounded-lg cursor-pointer hover:bg-[#00C4CC] hover:text-black transition-colors"
+                className="mt-3 px-4 py-1.5 bg-[#E5B80B] text-black text-[9px] font-black uppercase rounded-full cursor-pointer hover:brightness-105 transition-all"
               >
                 Reset All Filters
               </button>
@@ -1106,12 +1455,12 @@ export const PeaceLibrarySection: React.FC<PeaceLibrarySectionProps> = ({
                   id={`archive-card-${item.id}`}
                   className={`rounded-2xl border p-2.5 sm:p-3 transition-all duration-200 flex flex-col sm:flex-row gap-2.5 sm:gap-3 group ${
                     isLightMode
-                      ? 'bg-white border-gray-200 hover:border-[#005587]/40 hover:shadow-md'
-                      : 'bg-white/[0.03] border-white/10 hover:border-[#00C4CC]/50 hover:bg-white/[0.05] shadow-sm'
+                      ? 'bg-slate-50/70 border-[#003355]/15 hover:border-[#005587]/45 hover:bg-white hover:shadow-md'
+                      : 'bg-[#071120] border-white/10 hover:border-[#00C4CC]/50 hover:bg-[#0d192b] shadow-sm'
                   }`}
                 >
                   {/* Thumbnail / Emblem */}
-                  <div className="relative w-full sm:w-28 sm:h-24 h-24 rounded-xl overflow-hidden shrink-0 bg-black/40">
+                  <div className="relative w-full sm:w-28 sm:h-24 h-24 rounded-xl overflow-hidden shrink-0 bg-[#0b1120]">
                     <img 
                       src={item.coverImage} 
                       alt={item.title}
@@ -1120,9 +1469,9 @@ export const PeaceLibrarySection: React.FC<PeaceLibrarySectionProps> = ({
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
                     
-                    {/* Format Badge Top Left */}
+                    {/* Format Badge Top Left (Matte Sky Blue pill) */}
                     <div className="absolute top-1.5 left-1.5">
-                      <span className="text-[6.5px] font-mono font-bold px-1.5 py-0.2 rounded-md bg-black/70 backdrop-blur-xs text-[#00C4CC] border border-[#00C4CC]/30 uppercase flex items-center gap-1">
+                      <span className="text-[6.5px] font-mono font-black px-2 py-0.5 rounded-full bg-[#00C4CC] text-black uppercase flex items-center gap-1 shadow-xs">
                         {item.formatType === 'video' ? <Video className="w-2.5 h-2.5" /> :
                          item.formatType === 'audio' ? <Headphones className="w-2.5 h-2.5" /> :
                          item.formatType === 'toolkit' ? <FolderGit2 className="w-2.5 h-2.5" /> :
@@ -1132,9 +1481,9 @@ export const PeaceLibrarySection: React.FC<PeaceLibrarySectionProps> = ({
                       </span>
                     </div>
 
-                    {/* SDG Badge Bottom Left */}
+                    {/* SDG Badge Bottom Left (Matte Yellow pill) */}
                     <div className="absolute bottom-1.5 left-1.5">
-                      <span className="text-[6.5px] font-mono font-bold px-1.5 py-0.2 rounded-md bg-[#E5B80B]/90 text-black uppercase font-black">
+                      <span className="text-[6.5px] font-mono font-black px-2 py-0.5 rounded-full bg-[#E5B80B] text-black uppercase shadow-xs">
                         {item.sdgTarget}
                       </span>
                     </div>
@@ -1146,11 +1495,11 @@ export const PeaceLibrarySection: React.FC<PeaceLibrarySectionProps> = ({
                       {/* Subtitle & Author */}
                       <div className="flex items-center justify-between gap-1 flex-wrap mb-0.5">
                         <span className={`text-[7px] sm:text-[7.5px] font-mono font-semibold uppercase ${
-                          isLightMode ? 'text-[#005587]' : 'text-gray-400'
+                          isLightMode ? 'text-[#005587]' : 'text-[#00C4CC]'
                         }`}>
                           {item.author} • {item.year}
                         </span>
-                        <span className="text-[7px] font-mono text-gray-400">
+                        <span className={`text-[7px] font-mono ${isLightMode ? 'text-slate-500' : 'text-gray-400'}`}>
                           {item.durationOrPages} • {item.size}
                         </span>
                       </div>
@@ -1158,8 +1507,8 @@ export const PeaceLibrarySection: React.FC<PeaceLibrarySectionProps> = ({
                       {/* Title */}
                       <h4 
                         onClick={() => setActiveModalItem(item)}
-                        className={`text-xs sm:text-[13px] font-black leading-tight cursor-pointer hover:text-[#00C4CC] transition-colors ${
-                          isLightMode ? 'text-[#002b49]' : 'text-white'
+                        className={`text-xs sm:text-[13px] font-black leading-tight cursor-pointer transition-colors ${
+                          isLightMode ? 'text-[#00223f] hover:text-[#005587]' : 'text-white hover:text-[#00C4CC]'
                         }`}
                       >
                         {item.title}
@@ -1167,7 +1516,7 @@ export const PeaceLibrarySection: React.FC<PeaceLibrarySectionProps> = ({
 
                       {/* Description */}
                       <p className={`text-[7.5px] sm:text-[8px] font-medium leading-relaxed mt-1 line-clamp-2 ${
-                        isLightMode ? 'text-gray-600' : 'text-gray-300'
+                        isLightMode ? 'text-slate-600' : 'text-gray-300'
                       }`}>
                         {item.description}
                       </p>
@@ -1177,10 +1526,10 @@ export const PeaceLibrarySection: React.FC<PeaceLibrarySectionProps> = ({
                         {item.tags.map(tag => (
                           <span 
                             key={tag}
-                            className={`text-[6.5px] font-mono px-1.5 py-0.2 rounded-md border ${
+                            className={`text-[6.5px] font-mono px-2 py-0.2 rounded-full border ${
                               isLightMode 
-                                ? 'bg-gray-100 text-gray-700 border-gray-200' 
-                                : 'bg-white/5 text-gray-300 border-white/5'
+                                ? 'bg-white text-[#003355] border-[#003355]/15' 
+                                : 'bg-white/5 text-gray-300 border-white/10'
                             }`}
                           >
                             #{tag}
@@ -1190,11 +1539,14 @@ export const PeaceLibrarySection: React.FC<PeaceLibrarySectionProps> = ({
                     </div>
 
                     {/* Bottom Action Strip */}
-                    <div className="flex items-center justify-between gap-2 pt-2 mt-1.5 border-t border-white/5">
+                    <div className={`flex items-center justify-between gap-2 pt-2 mt-1.5 border-t ${
+                      isLightMode ? 'border-[#003355]/10' : 'border-white/10'
+                    }`}>
                       <div className="flex items-center gap-1.5">
                         <button
+                          type="button"
                           onClick={() => setActiveModalItem(item)}
-                          className="px-2.5 py-1 rounded-lg bg-[#005587] hover:bg-[#00C4CC] hover:text-black text-white text-[8px] sm:text-[9px] font-bold uppercase transition-all flex items-center gap-1 cursor-pointer"
+                          className="px-3 py-1 rounded-full bg-[#00C4CC] hover:bg-[#E5B80B] text-black text-[8px] sm:text-[9px] font-black uppercase transition-all flex items-center gap-1 cursor-pointer"
                         >
                           <Eye className="w-2.5 h-2.5" />
                           <span>
@@ -1206,11 +1558,12 @@ export const PeaceLibrarySection: React.FC<PeaceLibrarySectionProps> = ({
                         </button>
 
                         <button
+                          type="button"
                           onClick={() => handleDownload(item)}
-                          className={`p-1 rounded-lg border text-[8px] transition-all cursor-pointer ${
+                          className={`p-1.5 rounded-full border text-[8px] transition-all cursor-pointer ${
                             isLightMode 
-                              ? 'bg-gray-100 border-gray-300 text-gray-700 hover:bg-gray-200' 
-                              : 'bg-white/5 border-white/10 text-gray-300 hover:bg-white/15 hover:text-white'
+                              ? 'bg-white border-[#003355]/20 text-[#003355] hover:bg-[#E5B80B] hover:border-[#E5B80B] hover:text-black' 
+                              : 'bg-white/10 border-white/15 text-gray-200 hover:bg-[#E5B80B] hover:text-black'
                           }`}
                           title={`Download ${item.title}`}
                         >
@@ -1218,25 +1571,31 @@ export const PeaceLibrarySection: React.FC<PeaceLibrarySectionProps> = ({
                         </button>
 
                         <button
+                          type="button"
                           onClick={() => toggleBookmark(item.id, item.title)}
-                          className={`p-1 rounded-lg border text-[8px] transition-all cursor-pointer ${
+                          className={`p-1.5 rounded-full border text-[8px] transition-all cursor-pointer ${
                             isBookmarked 
-                              ? 'bg-[#E5B80B]/20 border-[#E5B80B]/50 text-[#E5B80B]' 
+                              ? 'bg-[#E5B80B] border-[#E5B80B] text-black' 
                               : isLightMode 
-                                ? 'bg-gray-100 border-gray-300 text-gray-500 hover:text-black' 
-                                : 'bg-white/5 border-white/10 text-gray-400 hover:text-white'
+                                ? 'bg-white border-[#003355]/20 text-slate-600 hover:text-black' 
+                                : 'bg-white/10 border-white/15 text-gray-300 hover:text-white'
                           }`}
                           title={isBookmarked ? 'Remove from shelf' : 'Bookmark to shelf'}
                         >
-                          {isBookmarked ? <BookmarkCheck className="w-3 h-3 text-[#E5B80B]" /> : <Bookmark className="w-3 h-3" />}
+                          {isBookmarked ? <BookmarkCheck className="w-3 h-3" /> : <Bookmark className="w-3 h-3" />}
                         </button>
                       </div>
 
-                      <div className="flex items-center gap-2 text-[7px] font-mono text-gray-400">
+                      <div className={`flex items-center gap-2 text-[7px] font-mono ${
+                        isLightMode ? 'text-slate-600' : 'text-gray-400'
+                      }`}>
                         <span>{item.downloadsCount} Accessed</span>
                         <button
+                          type="button"
                           onClick={() => handleCopyCitation(item.fullExcerpt.sampleCitation || `${item.author} (${item.year}). ${item.title}.`)}
-                          className="hover:text-[#00C4CC] transition-colors cursor-pointer flex items-center gap-0.5"
+                          className={`transition-colors cursor-pointer flex items-center gap-0.5 font-bold ${
+                            isLightMode ? 'hover:text-[#005587]' : 'hover:text-[#00C4CC]'
+                          }`}
                           title="Copy citation"
                         >
                           <Copy className="w-2.5 h-2.5" />
@@ -1255,18 +1614,23 @@ export const PeaceLibrarySection: React.FC<PeaceLibrarySectionProps> = ({
 
         {/* Stream Footer Indicator */}
         <div className={`pt-2 border-t shrink-0 flex items-center justify-between text-[7.5px] sm:text-[8px] font-mono ${
-          isLightMode ? 'border-gray-200 text-gray-600' : 'border-white/10 text-gray-400'
+          isLightMode ? 'border-[#003355]/15 text-slate-600' : 'border-white/10 text-gray-400'
         }`}>
           <div>
-            <span>Direct Knowledge Nodes: </span>
-            <span className="font-bold text-white">47 Counties Public Mesh</span>
+            <span>Knowledge Mesh: </span>
+            <span className={`font-black ${isLightMode ? 'text-[#00223f]' : 'text-white'}`}>
+              6 East Africa Chapters • 14 Partners
+            </span>
           </div>
 
           <button
-            onClick={onOpenSubmitModal}
-            className="flex items-center gap-1 text-[#00C4CC] hover:underline font-bold cursor-pointer"
+            type="button"
+            onClick={() => setShowContributeModal(true)}
+            className={`flex items-center gap-1 hover:underline font-black cursor-pointer ${
+              isLightMode ? 'text-[#005587]' : 'text-[#00C4CC]'
+            }`}
           >
-            <span>Submit Community Paper / Accord</span>
+            <span>Upload Paper / Accord</span>
             <ArrowUpRight className="w-2.5 h-2.5" />
           </button>
         </div>
@@ -1278,53 +1642,65 @@ export const PeaceLibrarySection: React.FC<PeaceLibrarySectionProps> = ({
       {/* ========================================================================= */}
       {activeModalItem && (
         <div 
-          className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 animate-fadeIn"
+          className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-3 animate-fadeIn"
           onClick={() => setActiveModalItem(null)}
         >
           <div 
             className={`relative w-full max-w-3xl border rounded-2xl p-4 sm:p-5 shadow-2xl flex flex-col gap-3 max-h-[92vh] overflow-hidden ${
               isLightMode 
-                ? 'bg-white border-[#005587]/25 text-[#00223f]' 
-                : 'bg-[#0f172a] border-white/20 text-white'
+                ? 'bg-white border-[#003355]/25 text-[#00223f]' 
+                : 'bg-[#0b1120] border-white/20 text-white'
             }`}
             onClick={(e) => e.stopPropagation()}
           >
             {/* Modal Top Bar */}
-            <div className="flex items-start justify-between border-b border-white/10 pb-2.5 shrink-0">
+            <div className={`flex items-start justify-between border-b pb-2.5 shrink-0 ${
+              isLightMode ? 'border-slate-200' : 'border-white/10'
+            }`}>
               <div className="min-w-0 pr-3">
                 <div className="flex items-center gap-2 flex-wrap mb-1">
-                  <span className="text-[7.5px] font-mono font-bold px-2 py-0.5 rounded-full bg-[#00C4CC] text-black uppercase">
+                  <span className="text-[7.5px] font-mono font-black px-2.5 py-0.5 rounded-full bg-[#00C4CC] text-black uppercase">
                     {activeModalItem.format}
                   </span>
-                  <span className="text-[7.5px] font-mono font-bold px-2 py-0.5 rounded-full bg-[#E5B80B]/20 text-[#E5B80B] border border-[#E5B80B]/30 uppercase">
+                  <span className="text-[7.5px] font-mono font-black px-2.5 py-0.5 rounded-full bg-[#E5B80B] text-black uppercase">
                     {activeModalItem.sdgTarget}
                   </span>
-                  <span className="text-[7.5px] font-mono text-gray-400">
+                  <span className={`text-[7.5px] font-mono ${isLightMode ? 'text-slate-600' : 'text-gray-400'}`}>
                     {activeModalItem.author} • {activeModalItem.year}
                   </span>
                 </div>
-                <h3 className="text-base sm:text-lg font-black leading-tight uppercase tracking-tight">
+                <h3 className={`text-base sm:text-lg font-black leading-tight uppercase tracking-tight ${
+                  isLightMode ? 'text-[#00223f]' : 'text-white'
+                }`}>
                   {activeModalItem.title}
                 </h3>
               </div>
 
               <button
+                type="button"
                 onClick={() => setActiveModalItem(null)}
-                className="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-gray-300 hover:text-white transition-colors cursor-pointer shrink-0"
+                className={`w-7 h-7 rounded-full flex items-center justify-center transition-colors cursor-pointer shrink-0 ${
+                  isLightMode ? 'bg-slate-100 hover:bg-slate-200 text-[#00223f]' : 'bg-white/10 hover:bg-white/20 text-gray-200 hover:text-white'
+                }`}
                 aria-label="Close Modal"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            {/* Modal Tabs Bar */}
-            <div className="flex items-center gap-1.5 border-b border-white/10 pb-1.5 shrink-0 text-[9px] font-mono uppercase font-bold">
+            {/* Modal Tabs Bar (Matte Pills) */}
+            <div className={`flex items-center gap-1.5 border-b pb-2 shrink-0 text-[9px] font-mono uppercase font-black flex-wrap ${
+              isLightMode ? 'border-slate-200' : 'border-white/10'
+            }`}>
               <button
+                type="button"
                 onClick={() => setActiveModalTab('content')}
-                className={`px-3 py-1 rounded-lg transition-all cursor-pointer ${
+                className={`px-3 py-1 rounded-full transition-all cursor-pointer ${
                   activeModalTab === 'content'
-                    ? 'bg-[#005587] text-white shadow-xs'
-                    : 'text-gray-400 hover:text-white'
+                    ? 'bg-[#00C4CC] text-black shadow-xs'
+                    : isLightMode
+                    ? 'bg-slate-100 text-[#003355] hover:bg-slate-200'
+                    : 'bg-white/10 text-gray-300 hover:text-white'
                 }`}
               >
                 {activeModalItem.formatType === 'video' ? 'Video Player & Transcript' :
@@ -1334,22 +1710,28 @@ export const PeaceLibrarySection: React.FC<PeaceLibrarySectionProps> = ({
               </button>
 
               <button
+                type="button"
                 onClick={() => setActiveModalTab('takeaways')}
-                className={`px-3 py-1 rounded-lg transition-all cursor-pointer ${
+                className={`px-3 py-1 rounded-full transition-all cursor-pointer ${
                   activeModalTab === 'takeaways'
-                    ? 'bg-[#005587] text-white shadow-xs'
-                    : 'text-gray-400 hover:text-white'
+                    ? 'bg-[#E5B80B] text-black shadow-xs'
+                    : isLightMode
+                    ? 'bg-slate-100 text-[#003355] hover:bg-slate-200'
+                    : 'bg-white/10 text-gray-300 hover:text-white'
                 }`}
               >
                 Key Takeaways &amp; Clauses
               </button>
 
               <button
+                type="button"
                 onClick={() => setActiveModalTab('citation')}
-                className={`px-3 py-1 rounded-lg transition-all cursor-pointer ${
+                className={`px-3 py-1 rounded-full transition-all cursor-pointer ${
                   activeModalTab === 'citation'
-                    ? 'bg-[#005587] text-white shadow-xs'
-                    : 'text-gray-400 hover:text-white'
+                    ? 'bg-white text-[#0b1120] border border-[#003355]/20 shadow-xs'
+                    : isLightMode
+                    ? 'bg-slate-100 text-[#003355] hover:bg-slate-200'
+                    : 'bg-white/10 text-gray-300 hover:text-white'
                 }`}
               >
                 Citation &amp; Metadata
@@ -1377,6 +1759,7 @@ export const PeaceLibrarySection: React.FC<PeaceLibrarySectionProps> = ({
 
                       <div className="relative z-10 flex flex-col items-center justify-center my-auto">
                         <button 
+                          type="button"
                           onClick={() => showToast('Streaming 4K documentary recording.')}
                           className="w-14 h-14 rounded-full bg-[#00C4CC] text-black flex items-center justify-center shadow-lg hover:scale-105 transition-transform cursor-pointer"
                         >
@@ -1385,7 +1768,7 @@ export const PeaceLibrarySection: React.FC<PeaceLibrarySectionProps> = ({
                         <span className="text-[10px] font-bold text-white mt-2 drop-shadow-sm">Click to Stream Full 4K Field Recording</span>
                       </div>
 
-                      <div className="relative z-10 w-full bg-black/60 backdrop-blur-xs p-1.5 rounded-lg flex items-center justify-between text-[8px] font-mono text-gray-300">
+                      <div className="relative z-10 w-full bg-black/75 p-1.5 rounded-lg flex items-center justify-between text-[8px] font-mono text-gray-300">
                         <span>00:00 / 42:00</span>
                         <div className="flex-1 mx-3 h-1 rounded-full bg-white/20 overflow-hidden">
                           <div className="w-1/3 h-full bg-[#00C4CC]" />
@@ -1396,10 +1779,11 @@ export const PeaceLibrarySection: React.FC<PeaceLibrarySectionProps> = ({
                   )}
 
                   {activeModalItem.formatType === 'audio' && (
-                    <div className="p-3.5 rounded-xl bg-black/40 border border-white/10 flex flex-col gap-3">
+                    <div className="p-3.5 rounded-xl bg-[#071120] border border-white/15 flex flex-col gap-3 text-white">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
                           <button
+                            type="button"
                             onClick={() => setIsPlayingAudio(!isPlayingAudio)}
                             className="w-10 h-10 rounded-full bg-[#00C4CC] text-black flex items-center justify-center cursor-pointer hover:scale-105 transition-transform shadow-md"
                           >
@@ -1416,7 +1800,7 @@ export const PeaceLibrarySection: React.FC<PeaceLibrarySectionProps> = ({
                       </div>
 
                       {/* Animated Sound Waveform Bars */}
-                      <div className="flex items-end justify-between gap-1 h-10 px-2 bg-black/60 rounded-lg py-1 border border-white/5">
+                      <div className="flex items-end justify-between gap-1 h-10 px-2 bg-black/60 rounded-lg py-1 border border-white/10">
                         {[40, 65, 30, 85, 95, 50, 75, 100, 60, 45, 80, 90, 35, 70, 85, 40, 60, 95, 50, 70, 40, 60].map((h, i) => (
                           <div 
                             key={i} 
@@ -1429,7 +1813,7 @@ export const PeaceLibrarySection: React.FC<PeaceLibrarySectionProps> = ({
                       </div>
 
                       {activeModalItem.fullExcerpt.transcript && (
-                        <div className="p-2.5 rounded-lg bg-white/5 border border-white/5 text-[9px] font-mono text-gray-300 italic">
+                        <div className="p-2.5 rounded-lg bg-white/10 border border-white/10 text-[9px] font-mono text-gray-200 italic">
                           "{activeModalItem.fullExcerpt.transcript}"
                         </div>
                       )}
@@ -1445,10 +1829,10 @@ export const PeaceLibrarySection: React.FC<PeaceLibrarySectionProps> = ({
                       />
                       <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/40" />
                       <div className="relative z-10 flex items-center justify-between text-[8px] font-mono text-gray-300">
-                        <span className="bg-[#E5B80B] text-black px-2 py-0.5 rounded-full font-bold">HIGH RESOLUTION ARCHIVE</span>
+                        <span className="bg-[#E5B80B] text-black px-2 py-0.5 rounded-full font-black">HIGH RESOLUTION ARCHIVE</span>
                         <span>Plate No. 01 / 48</span>
                       </div>
-                      <div className="relative z-10 text-[9px] text-white bg-black/60 p-2 rounded-lg">
+                      <div className="relative z-10 text-[9px] text-white bg-black/75 p-2 rounded-lg">
                         <span>Historic photographic record: Curated by Kenya Human Rights Commission.</span>
                       </div>
                     </div>
@@ -1456,10 +1840,14 @@ export const PeaceLibrarySection: React.FC<PeaceLibrarySectionProps> = ({
 
                   {/* Summary & Overview */}
                   <div>
-                    <h4 className="text-[10px] font-mono font-bold uppercase text-[#00C4CC] tracking-wider mb-1">
+                    <h4 className={`text-[10px] font-mono font-black uppercase tracking-wider mb-1 ${
+                      isLightMode ? 'text-[#005587]' : 'text-[#00C4CC]'
+                    }`}>
                       EXECUTIVE ABSTRACT &amp; CONTEXT
                     </h4>
-                    <p className="leading-relaxed text-gray-300 font-medium">
+                    <p className={`leading-relaxed font-medium ${
+                      isLightMode ? 'text-slate-700' : 'text-gray-200'
+                    }`}>
                       {activeModalItem.fullExcerpt.summary}
                     </p>
                   </div>
@@ -1467,16 +1855,27 @@ export const PeaceLibrarySection: React.FC<PeaceLibrarySectionProps> = ({
                   {/* Table of Contents / Chapters */}
                   {activeModalItem.fullExcerpt.chapters && (
                     <div className="mt-3">
-                      <h4 className="text-[10px] font-mono font-bold uppercase text-[#E5B80B] tracking-wider mb-1.5">
+                      <h4 className={`text-[10px] font-mono font-black uppercase tracking-wider mb-1.5 ${
+                        isLightMode ? 'text-[#003355]' : 'text-[#E5B80B]'
+                      }`}>
                         TABLE OF CONTENTS &amp; SECTION ARCHITECTURE
                       </h4>
                       <div className="space-y-1">
                         {activeModalItem.fullExcerpt.chapters.map((chap, idx) => (
-                          <div key={idx} className="flex items-start gap-2 p-1.5 rounded-lg bg-white/5 border border-white/5">
-                            <span className="text-[8px] font-mono font-bold text-[#00C4CC] shrink-0 mt-0.5">
+                          <div
+                            key={idx}
+                            className={`flex items-start gap-2 p-2 rounded-xl border ${
+                              isLightMode ? 'bg-slate-50 border-slate-200' : 'bg-white/5 border-white/10'
+                            }`}
+                          >
+                            <span className={`text-[8px] font-mono font-black shrink-0 mt-0.5 ${
+                              isLightMode ? 'text-[#005587]' : 'text-[#00C4CC]'
+                            }`}>
                               0{idx + 1}.
                             </span>
-                            <span className="text-[9px] text-gray-200 font-medium">
+                            <span className={`text-[9.5px] font-medium ${
+                              isLightMode ? 'text-[#00223f]' : 'text-gray-200'
+                            }`}>
                               {chap}
                             </span>
                           </div>
@@ -1490,24 +1889,41 @@ export const PeaceLibrarySection: React.FC<PeaceLibrarySectionProps> = ({
 
               {activeModalTab === 'takeaways' && (
                 <div className="space-y-2.5">
-                  <h4 className="text-[10px] font-mono font-bold uppercase text-[#00C4CC] tracking-wider mb-1">
+                  <h4 className={`text-[10px] font-mono font-black uppercase tracking-wider mb-1 ${
+                    isLightMode ? 'text-[#005587]' : 'text-[#00C4CC]'
+                  }`}>
                     BINDING TAKEAWAYS &amp; CIVIC PRINCIPLES
                   </h4>
                   {activeModalItem.fullExcerpt.keyTakeaways?.map((takeaway, idx) => (
-                    <div key={idx} className="flex items-start gap-2.5 p-2.5 rounded-xl bg-white/5 border border-white/10">
-                      <CheckCircle2 className="w-4 h-4 text-[#00C4CC] shrink-0 mt-0.5" />
-                      <p className="text-[9.5px] text-gray-200 leading-relaxed font-medium">
+                    <div
+                      key={idx}
+                      className={`flex items-start gap-2.5 p-2.5 rounded-xl border ${
+                        isLightMode ? 'bg-slate-50 border-slate-200' : 'bg-white/5 border-white/10'
+                      }`}
+                    >
+                      <CheckCircle2 className={`w-4 h-4 shrink-0 mt-0.5 ${
+                        isLightMode ? 'text-[#005587]' : 'text-[#00C4CC]'
+                      }`} />
+                      <p className={`text-[10px] leading-relaxed font-medium ${
+                        isLightMode ? 'text-[#00223f]' : 'text-gray-200'
+                      }`}>
                         {takeaway}
                       </p>
                     </div>
                   ))}
 
-                  <div className="p-3 rounded-xl bg-[#005587]/15 border border-[#005587]/40 mt-3">
-                    <span className="text-[9px] font-mono font-bold text-[#E5B80B] block uppercase mb-1">
-                      Application in Local Peace Dialogues
+                  <div className={`p-3 rounded-xl border mt-3 ${
+                    isLightMode ? 'bg-cyan-50 border-[#005587]/25' : 'bg-[#005587]/20 border-[#00C4CC]/35'
+                  }`}>
+                    <span className={`text-[9px] font-mono font-black block uppercase mb-1 ${
+                      isLightMode ? 'text-[#003355]' : 'text-[#E5B80B]'
+                    }`}>
+                      Application in Regional &amp; Local Peace Dialogues
                     </span>
-                    <p className="text-[8.5px] text-gray-300 leading-relaxed">
-                      This material is certified for use in county assembly petitions, baraza civic forums, court-annexed mediation sessions, and university study circles.
+                    <p className={`text-[9px] leading-relaxed ${
+                      isLightMode ? 'text-slate-700' : 'text-gray-200'
+                    }`}>
+                      Certified for use in county assembly petitions, baraza civic forums, EAC/IGAD youth peace dialogues, court-annexed mediation, and university study circles.
                     </p>
                   </div>
                 </div>
@@ -1516,14 +1932,19 @@ export const PeaceLibrarySection: React.FC<PeaceLibrarySectionProps> = ({
               {activeModalTab === 'citation' && (
                 <div className="space-y-3">
                   <div>
-                    <h4 className="text-[10px] font-mono font-bold uppercase text-[#00C4CC] tracking-wider mb-1">
+                    <h4 className={`text-[10px] font-mono font-black uppercase tracking-wider mb-1 ${
+                      isLightMode ? 'text-[#005587]' : 'text-[#00C4CC]'
+                    }`}>
                       ACADEMIC &amp; CIVIC CITATION (APA 7th)
                     </h4>
-                    <div className="p-3 rounded-xl bg-black/50 border border-white/15 flex items-start justify-between gap-3 font-mono text-[9px] text-gray-200">
+                    <div className={`p-3 rounded-xl border flex items-start justify-between gap-3 font-mono text-[9px] ${
+                      isLightMode ? 'bg-slate-100 border-slate-200 text-[#00223f]' : 'bg-black/50 border-white/15 text-gray-200'
+                    }`}>
                       <span>{activeModalItem.fullExcerpt.sampleCitation || `${activeModalItem.author} (${activeModalItem.year}). ${activeModalItem.title}.`}</span>
                       <button
+                        type="button"
                         onClick={() => handleCopyCitation(activeModalItem.fullExcerpt.sampleCitation || `${activeModalItem.author} (${activeModalItem.year}). ${activeModalItem.title}.`)}
-                        className="px-2 py-1 rounded bg-[#00C4CC] text-black font-bold text-[8px] flex items-center gap-1 cursor-pointer shrink-0"
+                        className="px-2.5 py-1 rounded-full bg-[#00C4CC] text-black font-black text-[8px] flex items-center gap-1 cursor-pointer shrink-0"
                       >
                         {copiedCitation ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
                         <span>{copiedCitation ? 'Copied' : 'Copy'}</span>
@@ -1532,18 +1953,30 @@ export const PeaceLibrarySection: React.FC<PeaceLibrarySectionProps> = ({
                   </div>
 
                   <div className="grid grid-cols-2 gap-2 text-[8px] font-mono">
-                    <div className="p-2 rounded-lg bg-white/5 border border-white/5">
-                      <span className="text-gray-400 block">DIGITAL OBJECT ID (DOI)</span>
-                      <span className="text-white font-bold">10.4716/pamoja.sdg16.{activeModalItem.id}</span>
+                    <div className={`p-2 rounded-xl border ${
+                      isLightMode ? 'bg-slate-50 border-slate-200' : 'bg-white/5 border-white/10'
+                    }`}>
+                      <span className={`block ${isLightMode ? 'text-slate-500' : 'text-gray-400'}`}>DIGITAL OBJECT ID (DOI)</span>
+                      <span className={`font-black ${isLightMode ? 'text-[#00223f]' : 'text-white'}`}>
+                        10.4716/pamoja.sdg16.{activeModalItem.id}
+                      </span>
                     </div>
-                    <div className="p-2 rounded-lg bg-white/5 border border-white/5">
-                      <span className="text-gray-400 block">VERIFIED SHASUM</span>
-                      <span className="text-[#00C4CC] font-bold truncate block">sha256-a78b9...e49</span>
+                    <div className={`p-2 rounded-xl border ${
+                      isLightMode ? 'bg-slate-50 border-slate-200' : 'bg-white/5 border-white/10'
+                    }`}>
+                      <span className={`block ${isLightMode ? 'text-slate-500' : 'text-gray-400'}`}>VERIFIED SHASUM</span>
+                      <span className={`font-black truncate block ${isLightMode ? 'text-[#005587]' : 'text-[#00C4CC]'}`}>
+                        sha256-a78b9...e49
+                      </span>
                     </div>
                   </div>
 
-                  <div className="p-2.5 rounded-xl bg-white/5 border border-white/5 text-[8.5px] text-gray-300">
-                    <span className="text-white font-bold block mb-0.5">Public Licensing Terms</span>
+                  <div className={`p-2.5 rounded-xl border text-[8.5px] ${
+                    isLightMode ? 'bg-slate-50 border-slate-200 text-slate-700' : 'bg-white/5 border-white/10 text-gray-300'
+                  }`}>
+                    <span className={`font-black block mb-0.5 ${isLightMode ? 'text-[#00223f]' : 'text-white'}`}>
+                      Public Licensing Terms
+                    </span>
                     <span>Distributed under Creative Commons CC-BY-NC 4.0 International. Free for educational, community mediation, and research empowerment.</span>
                   </div>
                 </div>
@@ -1552,23 +1985,33 @@ export const PeaceLibrarySection: React.FC<PeaceLibrarySectionProps> = ({
             </div>
 
             {/* Modal Bottom Action Strip */}
-            <div className="flex items-center justify-between border-t border-white/10 pt-2.5 shrink-0">
-              <div className="flex items-center gap-2">
+            <div className={`flex items-center justify-between border-t pt-2.5 shrink-0 ${
+              isLightMode ? 'border-slate-200' : 'border-white/10'
+            }`}>
+              <div className="flex items-center gap-2 flex-wrap">
                 <button
+                  type="button"
                   onClick={() => handleDownload(activeModalItem)}
-                  className="px-3 py-1.5 rounded-xl bg-[#00C4CC] hover:bg-white text-black font-black text-[9px] sm:text-[10px] uppercase transition-all flex items-center gap-1 cursor-pointer"
+                  className="px-3.5 py-1.5 rounded-full bg-[#00C4CC] hover:bg-[#E5B80B] text-black font-black text-[9px] sm:text-[10px] uppercase transition-all flex items-center gap-1 cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>Download Full Asset ({activeModalItem.size})</span>
                 </button>
 
                 <button
+                  type="button"
                   onClick={() => toggleBookmark(activeModalItem.id, activeModalItem.title)}
-                  className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-[9px] sm:text-[10px] uppercase transition-all flex items-center gap-1 cursor-pointer"
+                  className={`px-3.5 py-1.5 rounded-full font-black text-[9px] sm:text-[10px] uppercase transition-all flex items-center gap-1 cursor-pointer border ${
+                    bookmarkedIds.has(activeModalItem.id)
+                      ? 'bg-[#E5B80B] border-[#E5B80B] text-black'
+                      : isLightMode
+                      ? 'bg-slate-100 border-slate-200 text-[#003355] hover:bg-slate-200'
+                      : 'bg-white/10 border-white/15 text-white hover:bg-white/20'
+                  }`}
                 >
                   {bookmarkedIds.has(activeModalItem.id) ? (
                     <>
-                      <BookmarkCheck className="w-3.5 h-3.5 text-[#E5B80B]" />
+                      <BookmarkCheck className="w-3.5 h-3.5" />
                       <span>Saved on Shelf</span>
                     </>
                   ) : (
@@ -1581,8 +2024,13 @@ export const PeaceLibrarySection: React.FC<PeaceLibrarySectionProps> = ({
               </div>
 
               <button
+                type="button"
                 onClick={() => setActiveModalItem(null)}
-                className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-gray-300 hover:text-white text-[9px] font-bold cursor-pointer"
+                className={`px-4 py-1.5 rounded-full text-[9px] font-black uppercase cursor-pointer transition-all ${
+                  isLightMode
+                    ? 'bg-[#003355] text-white hover:bg-[#00223f]'
+                    : 'bg-white text-black hover:bg-[#E5B80B]'
+                }`}
               >
                 Close Viewer
               </button>
@@ -1592,9 +2040,305 @@ export const PeaceLibrarySection: React.FC<PeaceLibrarySectionProps> = ({
         </div>
       )}
 
+      {/* ========================================================================= */}
+      {/* CONTRIBUTE TO LIBRARY FILE UPLOAD MODAL                                   */}
+      {/* ========================================================================= */}
+      {showContributeModal && (
+        <div
+          className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-3 animate-fadeIn"
+          onClick={() => setShowContributeModal(false)}
+        >
+          <div
+            className={`relative w-full max-w-lg border rounded-2xl p-4 sm:p-5 shadow-2xl flex flex-col gap-3 max-h-[92vh] overflow-y-auto custom-scrollbar ${
+              isLightMode
+                ? 'bg-white border-[#003355]/25 text-[#00223f]'
+                : 'bg-[#0b1120] border-white/20 text-white'
+            }`}
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Header */}
+            <div className={`flex items-start justify-between border-b pb-2.5 ${
+              isLightMode ? 'border-slate-200' : 'border-white/10'
+            }`}>
+              <div>
+                <div className="flex items-center gap-2 mb-1">
+                  <span className="text-[7.5px] font-mono font-black px-2.5 py-0.5 rounded-full bg-[#E5B80B] text-black uppercase">
+                    OPEN REPOSITORY
+                  </span>
+                  <span className={`text-[7.5px] font-mono font-bold uppercase ${
+                    isLightMode ? 'text-[#005587]' : 'text-[#00C4CC]'
+                  }`}>
+                    SDG 16 KNOWLEDGE VAULT
+                  </span>
+                </div>
+                <h3 className={`text-base sm:text-lg font-black uppercase tracking-tight leading-tight ${
+                  isLightMode ? 'text-[#00223f]' : 'text-white'
+                }`}>
+                  Contribute to the Library
+                </h3>
+                <p className={`text-[9.5px] font-medium mt-0.5 ${
+                  isLightMode ? 'text-slate-600' : 'text-gray-300'
+                }`}>
+                  Upload verified briefs, accords, oral audio histories, toolkits, or photos to grow East Africa&apos;s civic peace archive.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowContributeModal(false)}
+                className={`w-7 h-7 rounded-full flex items-center justify-center transition-colors cursor-pointer shrink-0 ${
+                  isLightMode ? 'bg-slate-100 hover:bg-slate-200 text-[#00223f]' : 'bg-white/10 hover:bg-white/20 text-gray-200 hover:text-white'
+                }`}
+                aria-label="Close Upload Modal"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Form */}
+            <form onSubmit={handleContributeSubmit} className="space-y-3 text-xs">
+              {/* Drag & Drop File Upload Zone */}
+              <div
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setIsDraggingFile(true);
+                }}
+                onDragLeave={() => setIsDraggingFile(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setIsDraggingFile(false);
+                  const dropped = e.dataTransfer.files?.[0] || null;
+                  handleSelectedFile(dropped);
+                }}
+                onClick={() => fileInputRef.current?.click()}
+                className={`rounded-2xl border-2 border-dashed p-4 text-center cursor-pointer transition-all flex flex-col items-center justify-center gap-1.5 ${
+                  isDraggingFile
+                    ? 'border-[#00C4CC] bg-[#00C4CC]/15'
+                    : uploadFile
+                      ? isLightMode
+                        ? 'border-[#005587] bg-cyan-50'
+                        : 'border-[#00C4CC] bg-[#00C4CC]/10'
+                      : isLightMode
+                        ? 'border-[#003355]/25 bg-slate-50 hover:border-[#005587] hover:bg-slate-100'
+                        : 'border-white/20 bg-[#071120] hover:border-[#00C4CC]'
+                }`}
+              >
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".pdf,.doc,.docx,.txt,.md,.mp3,.wav,.m4a,.mp4,.mov,.png,.jpg,.jpeg,.webp"
+                  className="hidden"
+                  onChange={(e) => handleSelectedFile(e.target.files?.[0] || null)}
+                />
+                <div className="w-10 h-10 rounded-full bg-[#00C4CC] text-black flex items-center justify-center shadow-sm">
+                  {uploadFile ? <FilePlus2 className="w-5 h-5" /> : <UploadCloud className="w-5 h-5" />}
+                </div>
+                {uploadFile ? (
+                  <div>
+                    <p className={`text-xs font-black ${isLightMode ? 'text-[#00223f]' : 'text-white'}`}>
+                      {uploadFile.name}
+                    </p>
+                    <p className={`text-[9px] font-mono font-bold mt-0.5 ${isLightMode ? 'text-[#005587]' : 'text-[#00C4CC]'}`}>
+                      {formatFileSize(uploadFile.size)} • Ready to publish to vault (click to change)
+                    </p>
+                  </div>
+                ) : (
+                  <div>
+                    <p className={`text-xs font-black ${isLightMode ? 'text-[#00223f]' : 'text-white'}`}>
+                      Click to choose a file or drag &amp; drop here
+                    </p>
+                    <p className={`text-[9px] font-medium mt-0.5 ${isLightMode ? 'text-slate-600' : 'text-gray-400'}`}>
+                      Supports PDF briefs, Word docs, Audio (.mp3/.wav), Video (.mp4), or Exhibit Photos
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              {/* Resource Title */}
+              <div>
+                <label className={`block text-[9px] font-mono font-black uppercase mb-1 ${
+                  isLightMode ? 'text-[#003355]' : 'text-gray-300'
+                }`}>
+                  Document / Media Title *
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g., Nakuru County Youth Peace Dialogue Charter 2026"
+                  value={uploadTitle}
+                  onChange={(e) => setUploadTitle(e.target.value)}
+                  className={`w-full px-3 py-2 rounded-xl border text-xs font-medium outline-none transition-colors ${
+                    isLightMode
+                      ? 'bg-slate-50 border-slate-200 text-[#00223f] focus:border-[#005587] focus:bg-white'
+                      : 'bg-[#071120] border-white/15 text-white focus:border-[#00C4CC]'
+                  }`}
+                />
+              </div>
+
+              {/* Category + Region */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className={`block text-[9px] font-mono font-black uppercase mb-1 ${
+                    isLightMode ? 'text-[#003355]' : 'text-gray-300'
+                  }`}>
+                    Library Sector
+                  </label>
+                  <select
+                    value={uploadCategory}
+                    onChange={(e) => setUploadCategory(e.target.value as Exclude<LibraryCategoryKey, 'all'>)}
+                    className={`w-full px-3 py-2 rounded-xl border text-xs font-bold outline-none ${
+                      isLightMode
+                        ? 'bg-slate-50 border-slate-200 text-[#00223f] focus:border-[#005587]'
+                        : 'bg-[#071120] border-white/15 text-white focus:border-[#00C4CC]'
+                    }`}
+                  >
+                    {categories.filter(c => c.key !== 'all').map(cat => (
+                      <option key={cat.key} value={cat.key}>
+                        {cat.id}. {cat.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className={`block text-[9px] font-mono font-black uppercase mb-1 ${
+                    isLightMode ? 'text-[#003355]' : 'text-gray-300'
+                  }`}>
+                    East Africa Chapter
+                  </label>
+                  <select
+                    value={uploadRegion}
+                    onChange={(e) => setUploadRegion(e.target.value)}
+                    className={`w-full px-3 py-2 rounded-xl border text-xs font-bold outline-none ${
+                      isLightMode
+                        ? 'bg-slate-50 border-slate-200 text-[#00223f] focus:border-[#005587]'
+                        : 'bg-[#071120] border-white/15 text-white focus:border-[#00C4CC]'
+                    }`}
+                  >
+                    <option value="Kenya (47 Counties)">Kenya (47 Counties)</option>
+                    <option value="Uganda Chapter">Uganda Chapter</option>
+                    <option value="Tanzania Chapter">Tanzania Chapter</option>
+                    <option value="Rwanda Chapter">Rwanda Chapter</option>
+                    <option value="South Sudan Chapter">South Sudan Chapter</option>
+                    <option value="Somalia Chapter">Somalia Chapter</option>
+                    <option value="EAC / IGAD Cross-Border">EAC / IGAD Cross-Border</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Author + SDG Target */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className={`block text-[9px] font-mono font-black uppercase mb-1 ${
+                    isLightMode ? 'text-[#003355]' : 'text-gray-300'
+                  }`}>
+                    Author / Organization
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g., Youth Alive / KMUN"
+                    value={uploadAuthor}
+                    onChange={(e) => setUploadAuthor(e.target.value)}
+                    className={`w-full px-3 py-2 rounded-xl border text-xs font-medium outline-none ${
+                      isLightMode
+                        ? 'bg-slate-50 border-slate-200 text-[#00223f] focus:border-[#005587] focus:bg-white'
+                        : 'bg-[#071120] border-white/15 text-white focus:border-[#00C4CC]'
+                    }`}
+                  />
+                </div>
+
+                <div>
+                  <label className={`block text-[9px] font-mono font-black uppercase mb-1 ${
+                    isLightMode ? 'text-[#003355]' : 'text-gray-300'
+                  }`}>
+                    SDG 16 Target
+                  </label>
+                  <select
+                    value={uploadSdgTarget}
+                    onChange={(e) => setUploadSdgTarget(e.target.value)}
+                    className={`w-full px-3 py-2 rounded-xl border text-xs font-bold outline-none ${
+                      isLightMode
+                        ? 'bg-slate-50 border-slate-200 text-[#00223f] focus:border-[#005587]'
+                        : 'bg-[#071120] border-white/15 text-white focus:border-[#00C4CC]'
+                    }`}
+                  >
+                    <option value="SDG 16.1">SDG 16.1 — Violence Reduction</option>
+                    <option value="SDG 16.3">SDG 16.3 — Access to Justice</option>
+                    <option value="SDG 16.6">SDG 16.6 — Accountable Institutions</option>
+                    <option value="SDG 16.7">SDG 16.7 — Youth &amp; Inclusive Decision-Making</option>
+                    <option value="SDG 16.10">SDG 16.10 — Public Access to Info</option>
+                    <option value="SDG 16.a">SDG 16.a — Regional Peace Capacity</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Abstract / Context */}
+              <div>
+                <label className={`block text-[9px] font-mono font-black uppercase mb-1 ${
+                  isLightMode ? 'text-[#003355]' : 'text-gray-300'
+                }`}>
+                  Brief Summary &amp; Context
+                </label>
+                <textarea
+                  rows={2}
+                  placeholder="Describe what this file documents and how communities or researchers can use it..."
+                  value={uploadSummary}
+                  onChange={(e) => setUploadSummary(e.target.value)}
+                  className={`w-full px-3 py-2 rounded-xl border text-xs font-medium outline-none resize-none ${
+                    isLightMode
+                      ? 'bg-slate-50 border-slate-200 text-[#00223f] focus:border-[#005587] focus:bg-white'
+                      : 'bg-[#071120] border-white/15 text-white focus:border-[#00C4CC]'
+                  }`}
+                />
+              </div>
+
+              {/* Actions */}
+              <div className={`flex items-center justify-between gap-2 pt-2 border-t ${
+                isLightMode ? 'border-slate-200' : 'border-white/10'
+              }`}>
+                {onOpenSubmitModal ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowContributeModal(false);
+                      onOpenSubmitModal();
+                    }}
+                    className={`text-[9px] font-mono font-bold hover:underline cursor-pointer ${
+                      isLightMode ? 'text-[#005587]' : 'text-[#00C4CC]'
+                    }`}
+                  >
+                    Submitting a field initiative instead?
+                  </button>
+                ) : <span />}
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowContributeModal(false)}
+                    className={`px-3.5 py-1.5 rounded-full text-[9px] font-black uppercase cursor-pointer ${
+                      isLightMode
+                        ? 'bg-slate-100 text-[#003355] hover:bg-slate-200'
+                        : 'bg-white/10 text-gray-200 hover:bg-white/20'
+                    }`}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-4 py-1.5 rounded-full bg-[#E5B80B] hover:bg-[#00C4CC] text-black text-[9.5px] font-black uppercase flex items-center gap-1.5 cursor-pointer transition-all shadow-sm"
+                  >
+                    <UploadCloud className="w-3.5 h-3.5" />
+                    <span>Publish to Library</span>
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {/* Floating Notification Toast */}
       {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 bg-[#005587] text-white px-3.5 py-2 rounded-xl shadow-2xl border border-[#00C4CC]/50 text-xs font-medium flex items-center gap-2 animate-bounce">
+        <div className="fixed bottom-6 right-6 z-50 bg-[#0b1120] text-white px-4 py-2 rounded-full shadow-2xl border border-[#00C4CC] text-xs font-bold flex items-center gap-2 animate-bounce">
           <CheckCircle2 className="w-4 h-4 text-[#00C4CC]" />
           <span>{toastMessage}</span>
         </div>
